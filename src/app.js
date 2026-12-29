@@ -1,0 +1,326 @@
+// Starts the app: the clock, what is kept on the phone, the tabs; and the one way in which orders change.
+import { asideFor } from './backup.js';
+import { createClock, readAddress } from './clock.js';
+import { openDesk } from './desk.js';
+import { el, hideToast, toast } from './dom.js';
+import { openWatch } from './effects.js';
+import { exampleKitchen } from './examples.js';
+import { createKeeper, keepForOffline, startNewest } from './offline.js';
+import { isComplete, planRecord, stateFor, withoutOrder } from './progress.js';
+import { changeNotice } from './screens/change-notice.js';
+import { fitScreen } from './screens/fit.js';
+import { kitchenScreen } from './screens/kitchen.js';
+import { ordersScreen } from './screens/orders.js';
+import { openStore } from './store.js';
+import { change as changeWords, common, orders as orderWords } from './words.js';
+
+const TABS = ['fit', 'orders', 'schedule', 'shopping', 'kitchen'];
+const KITCHEN = ['settings', 'tools', 'menus'];
+const WAIT = 400; // ms after a number of the kitchen changed, before the schedule is made again
+
+const newId = () => crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`; // no randomUUID on plain http
+
+async function start() {
+  if (await startNewest(navigator.serviceWorker, () => location.reload())) return;
+  const store = await openStore();
+  const clock = createClock(location, { storage: safeSessionStorage() });
+  const { fill } = readAddress(location);
+  if (fill) {
+    const { filled } = await import('./fills.js');
+    const stores = filled(fill, clock.now());
+    if (stores) await store.write(stores);
+    forgetFill();
+  }
+
+  const kept = await store.read();
+  const data = {
+    ...(kept.settings ? { settings: kept.settings, tools: kept.tools, menus: kept.menus } : exampleKitchen()),
+    orders: kept.orders,
+    plan: kept.plan,
+  };
+  const desk = openDesk();
+  const watch = openWatch(data);
+  const screens = {};
+  let shown = null;
+  let page = ''; // within a tab: 'menus' of #kitchen/menus
+  let planning = false;
+  let replanTimer;
+
+  const keep = createKeeper(store.kept ? navigator.storage : undefined);
+  const showKept = (isKept) => document.querySelector('#notice').replaceChildren(...(isKept ? [] : [el('p', {}, common.notKept)]));
+
+  // One write after the other, and only the last state of a store: typing makes many.
+  let writing = Promise.resolve();
+  const waiting = new Set();
+  function write(names) {
+    // A first change keeps the whole kitchen: half of it alone could not be read back.
+    for (const name of kept.settings ? names : [...names, ...KITCHEN]) waiting.add(name);
+    kept.settings ??= data.settings;
+    writing = writing.then(async () => {
+      if (!waiting.size) return;
+      const names = [...waiting];
+      const changes = structuredClone(Object.fromEntries(names.map((name) => [name, data[name]])));
+      waiting.clear();
+      try {
+        await store.write(changes);
+      } catch (error) {
+        for (const name of names) waiting.add(name); // the next write tries them again
+        throw error;
+      }
+      showKept(store.kept);
+      if (changes.orders) keep(changes.orders);
+    }).catch(() => {
+      showKept(false);
+      toast(common.notKept); // the notice may be above what she sees
+    });
+  }
+
+  const changed = () => screens[shown]?.refresh(page);
+
+  /** Orders that lost their room to spare, and the loads that make them all. */
+  function keepPlan(loads, squeezed = []) {
+    if (squeezed.length) data.orders = data.orders.map((order) => (squeezed.includes(order.id) ? { ...order, slack: 1 } : order));
+    data.plan = planRecord(data, loads, clock.now(), newId);
+    write(['orders', 'plan']);
+  }
+
+  function replan() {
+    clearTimeout(replanTimer);
+    planning = true;
+    desk.ask('replan', { data: { settings: data.settings, tools: data.tools, menus: data.menus }, state: stateFor(data, clock.now()) }, {
+      planned({ plan, squeezed }) {
+        planning = false;
+        keepPlan(plan.loads, squeezed);
+        const effect = watch.effect(clock.now());
+        if (effect) {
+          hideToast(); // "saved", with the same way back
+          notice.show(effect);
+        } else notice.hide();
+        changed();
+      },
+      failed() {
+        planning = false;
+        changed();
+      },
+    });
+  }
+
+  /** No schedule is being made any more: the one that is here is the one. */
+  function stopPlanning() {
+    clearTimeout(replanTimer);
+    desk.forget('replan');
+    planning = false;
+  }
+
+  /** The kitchen as it was before the change that the notice tells of, with its schedule. */
+  function takeBack() {
+    document.activeElement?.blur(); // or the field she typed in would keep its number
+    stopPlanning();
+    watch.goBack();
+    write([...KITCHEN, 'orders', 'plan']);
+    toast(changeWords.isBack);
+    changed();
+  }
+
+  /** Every store as it is now, also what no screen shows yet. */
+  async function everything() {
+    await writing;
+    const { settings, tools, menus, orders, plan } = data;
+    return structuredClone({ ...(await store.read()), settings, tools, menus, orders, plan });
+  }
+
+  /** All data at once, or nothing: when it cannot be written the old data stays, here and on the phone. */
+  async function replaceAll(stores, beforeRestore) {
+    stopPlanning();
+    try {
+      await store.write({ ...stores, beforeRestore });
+      const { settings, tools, menus, orders, plan } = structuredClone(stores);
+      Object.assign(data, { settings, tools, menus, orders, plan });
+      kept.settings = settings;
+      watch.settle();
+      notice.hide();
+      openScreens();
+    } finally {
+      if (data.orders.length && !isComplete(data)) replan();
+      changed();
+    }
+  }
+
+  const app = {
+    data,
+    desk,
+    clock,
+    newId,
+    isPlanning: () => planning,
+
+    save(names) {
+      write(names);
+      if (!data.orders.length || !names.some((name) => KITCHEN.includes(name))) return;
+      watch.touch(Date.now());
+      clearTimeout(replanTimer);
+      desk.forget('replan'); // a schedule for the old numbers must not be kept as one for the new
+      replanTimer = setTimeout(() => {
+        if (!watch.cameBack(clock.now())) return replan();
+        stopPlanning();
+        write(['orders', 'plan']);
+        notice.hide();
+        changed();
+      }, WAIT);
+    },
+
+    /** The menus from now on, with a tool that came with them (addTool). Gives the way back. */
+    setMenus(menus) {
+      write(['tools']);
+      return app.setKitchen({ menus });
+    },
+
+    /**
+     * Settings, tools or menus from now on; what is planned with them follows. Gives the way back: orders that lost
+     * their room to spare to these numbers get it back with them.
+     */
+    setKitchen(changes) {
+      const names = Object.keys(changes);
+      const before = Object.fromEntries(names.map((name) => [name, data[name]]));
+      const slacks = new Map(data.orders.map(({ id, slack }) => [id, slack]));
+      const use = (stores) => {
+        Object.assign(data, stores);
+        app.save(names);
+        changed();
+      };
+      watch.begin();
+      use(changes);
+      return () => {
+        data.orders = data.orders.map((order) => (slacks.has(order.id) ? { ...order, slack: slacks.get(order.id) } : order));
+        write(['orders']);
+        use(before);
+      };
+    },
+
+    /** Kept together with the menu that needs it. */
+    addTool(kind, name, trays) {
+      const tool = { id: newId(), kind, name, trays, count: 1 };
+      data.tools.push(tool);
+      return tool;
+    },
+
+    /** The orders from now on. With loads: the schedule that answered for them is the one that is kept. */
+    setOrders(orders, { loads, squeezed } = {}) {
+      data.orders = orders;
+      if (loads) {
+        desk.forget('replan');
+        planning = false;
+        keepPlan(loads, squeezed);
+        watch.settle();
+      } else {
+        watch.forget();
+        write(['orders', 'plan']);
+        replan();
+      }
+      notice.hide(); // it told of the orders as they were
+      changed();
+    },
+
+    /** A remark on an order that changes nothing in the kitchen. */
+    note(orders) {
+      data.orders = orders;
+      write(['orders']);
+      changed();
+    },
+
+    updateOrder(id, fields) {
+      app.setOrders(data.orders.map((order) => (order.id === id ? { ...order, ...fields } : order)));
+    },
+
+    /** Gives the way back. The old schedule returns with the orders, unless something else changed since. */
+    removeOrders(ids) {
+      const gone = data.orders.filter((order) => ids.includes(order.id));
+      const before = { orders: data.orders, loads: data.plan?.loads };
+      for (const id of ids) data.plan = withoutOrder(data.plan, id);
+      const after = data.orders.filter((order) => !ids.includes(order.id));
+      app.setOrders(after);
+      return () => {
+        if (data.orders === after && before.loads) app.setOrders(before.orders, { loads: before.loads });
+        else app.setOrders([...data.orders, ...gone]);
+      };
+    },
+
+    everything,
+    aside: () => store.aside(),
+
+    /** A backup was made of all there is now. */
+    backedUp(now) {
+      data.settings.lastBackupAt = now;
+      write(['settings']);
+      changed();
+    },
+
+    async restore(stores) {
+      await replaceAll(stores, asideFor(stores, await everything(), await store.aside(), clock.now()));
+    },
+
+    /** Changes places with the data that was set aside: what is here now can be put back in the same way. */
+    async putBack() {
+      const before = await store.aside();
+      if (before) await replaceAll(before.stores, { at: clock.now(), stores: await everything() });
+    },
+
+    removeExamples() {
+      const undo = app.removeOrders(data.orders.filter((order) => order.isExample).map((order) => order.id));
+      toast(orderWords.examplesGone, { label: common.undo, run: undo });
+    },
+  };
+
+  const notice = changeNotice(document.querySelector('#change'), app, { look: () => { location.hash = 'orders'; }, undo: takeBack });
+
+  function openScreens() {
+    screens.fit = fitScreen(document.querySelector('#fit-content'), app);
+    screens.orders = ordersScreen(document.querySelector('#orders-content'), app);
+    screens.kitchen = kitchenScreen(document.querySelector('#kitchen-content'), app);
+  }
+  openScreens();
+  for (const tab of TABS.filter((name) => !screens[name])) document.querySelector(`#${tab}-content`).replaceChildren(el('p', { class: 'quiet-text' }, common.comingSoon));
+  showKept(store.kept);
+  keep(data.orders);
+
+  function showTab() {
+    const [asked, inside = ''] = location.hash.slice(1).split('/');
+    const current = TABS.includes(asked) ? asked : TABS[0];
+    if (shown !== current) screens[shown]?.leave?.();
+    shown = current;
+    page = inside;
+    for (const tab of TABS) {
+      document.querySelector(`#${tab}`).hidden = tab !== current;
+      const link = document.querySelector(`nav a[href="#${tab}"]`);
+      if (tab === current) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    changed();
+    scrollTo(0, 0);
+  }
+  addEventListener('hashchange', showTab);
+  // Back after an hour, or the next day: hours have gone by, and an order may have been picked up.
+  document.addEventListener('visibilitychange', () => !document.hidden && changed());
+  if (data.orders.length && !isComplete(data)) replan(); // closed before the schedule was made
+  else watch.settle();
+  showTab();
+  keepForOffline(navigator.serviceWorker, location);
+}
+
+function forgetFill() {
+  const url = new URL(location);
+  url.searchParams.delete('fill');
+  history.replaceState(null, '', url);
+}
+
+function safeSessionStorage() {
+  try {
+    return sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+start().catch((error) => {
+  document.querySelector('#failed').hidden = false;
+  throw error;
+});

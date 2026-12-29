@@ -1,0 +1,11 @@
+{
+  "name": "preorder-kitchen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tells a home baker whether a preorder fits the oven and the working hours, and when to start.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "site": "node scripts/site.js"
+  }
+}
