@@ -7,7 +7,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { makeSite, offlineFiles } from '../scripts/site.js';
-import { createKeeper, keepForOffline, startNewest, worksOffline } from '../src/offline.js';
+import { createKeeper, keepForOffline, startNewest, watchForNewer, worksOffline } from '../src/offline.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const HOME = 'https://kitchen.test/';
@@ -78,7 +78,9 @@ function browser({ from = site, caches = new Map(), pages = 1 } = {}) {
 test('every file that the app asks for is kept for use without internet', () => {
   const page = readFileSync(join(ROOT, 'index.html'), 'utf8');
   const wanted = [...page.matchAll(/<(?:script|link)[^>]+(?:src|href)="(?!data:)([^"]+)"/g)].map(([, name]) => name);
-  assert.ok(wanted.includes('style.css') && wanted.includes('src/app.js'));
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  wanted.push(...manifest.icons.map((icon) => icon.src));
+  assert.ok(wanted.includes('style.css') && wanted.includes('src/app.js') && wanted.includes('manifest.webmanifest'));
   for (const name of list.files.filter((one) => one.startsWith('src/'))) {
     const code = readFileSync(join(ROOT, name), 'utf8');
     for (const [, path] of code.matchAll(/(?:from |import\(|new URL\()'(\.[^']+\.js)'/g)) {
@@ -97,7 +99,7 @@ test('site/ holds the app, and nothing of the plan or the tests', () => {
 
 test('the version changes when one file does, and only then', () => {
   const copy = join(folder, 'copy');
-  for (const name of ['index.html', 'style.css', 'src']) cpSync(join(ROOT, name), join(copy, name), { recursive: true });
+  for (const name of ['index.html', 'style.css', 'manifest.webmanifest', 'icons', 'src']) cpSync(join(ROOT, name), join(copy, name), { recursive: true });
   assert.equal(offlineFiles(copy).version, list.version);
   writeFileSync(join(copy, 'src/words.js'), `${readFileSync(join(copy, 'src/words.js'), 'utf8')}\n// changed\n`);
   assert.notEqual(offlineFiles(copy).version, list.version);
@@ -201,6 +203,83 @@ test('a page that opens starts the newer version, and else opens as it is', asyn
     assert.equal(await startNewest(where, () => { reloads++; }, patience), expected, name);
     assert.equal(reloads, expected ? 1 : 0, name);
   }
+});
+
+test('a page that stays open hears of a newer version, never of the first one, and looks for one every few hours', async () => {
+  function registered({ waiting = null, installing = null } = {}) {
+    return Object.assign(new EventTarget(), { waiting, installing, asked: 0, async update() { this.asked++; throw new Error('no internet'); } });
+  }
+  const arrives = (registration) => {
+    registration.installing = new EventTarget();
+    registration.dispatchEvent(new Event('updatefound'));
+    const coming = registration.installing;
+    Object.assign(registration, { installing: null, waiting: coming });
+    coming.dispatchEvent(new Event('statechange'));
+  };
+  let told = 0;
+  const tell = () => { told++; };
+
+  watchForNewer(registered({ waiting: {} }), { controller: {} }, tell);
+  assert.equal(told, 1); // it stood ready already
+  const first = registered();
+  watchForNewer(first, { controller: null }, tell);
+  arrives(first);
+  assert.equal(told, 1);
+  const open = registered();
+  let time = 0;
+  const comeBack = watchForNewer(open, { controller: {} }, tell, () => time);
+  assert.equal(told, 1);
+  arrives(open);
+  assert.equal(told, 2);
+  const already = registered({ installing: new EventTarget() }); // on its way before anybody listened
+  watchForNewer(already, { controller: {} }, tell);
+  already.waiting = already.installing;
+  already.installing.dispatchEvent(new Event('statechange'));
+  assert.equal(told, 3);
+
+  for (const [hours, asked] of [[1, 0], [6, 1], [7, 1], [13, 2]]) {
+    time = hours * 3600_000;
+    comeBack();
+    assert.equal(open.asked, asked, `${hours} hours`);
+  }
+  watchForNewer(undefined, undefined, tell)();
+});
+
+/** The script in the page itself, run on a page as far as it needs one. */
+function earlyPage(hash) {
+  const page = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const [, code] = page.match(/<script>([\s\S]*?)<\/script>/);
+  const node = () => ({ attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, removeAttribute(name) { delete this.attributes[name]; } });
+  const sections = [...page.matchAll(/<section id="(\w+)"( hidden)?>/g)].map(([, id, hidden]) => ({ id, hidden: Boolean(hidden) }));
+  const links = Object.fromEntries([...page.matchAll(/<a href="(#\w+)"/g)].map(([, href]) => [href, node()]));
+  const listeners = {};
+  const listen = (type, run) => { listeners[type] = run; };
+  const world = vm.createContext({
+    location: { hash },
+    addEventListener: listen,
+    document: { addEventListener: listen, querySelectorAll: () => sections, querySelector: (selector) => links[selector.match(/"(.*)"/)[1]] },
+  });
+  vm.runInContext(code, world);
+  return { world, listeners, open: () => sections.filter((one) => !one.hidden).map(({ id }) => id), current: () => Object.keys(links).filter((href) => links[href].attributes['aria-current']) };
+}
+
+test('a tab tapped before the app is there opens at once, and the offer to install waits for the app', () => {
+  const { world, listeners, open, current } = earlyPage('#orders/x');
+  listeners.readystatechange();
+  assert.deepEqual([open(), current()], [['orders'], ['#orders']]);
+  for (const [hash, tab] of [['#kitchen', 'kitchen'], ['', 'fit'], ['#"]nothing', 'fit']]) {
+    world.location.hash = hash;
+    listeners.hashchange();
+    assert.deepEqual([open(), current()], [[tab], [`#${tab}`]], hash);
+  }
+  let stopped = 0;
+  const offer = { preventDefault() { stopped++; } };
+  listeners.beforeinstallprompt(offer);
+  assert.equal(world.early.offer, offer);
+  let told = 0;
+  world.early.onoffer = () => { told++; };
+  listeners.beforeinstallprompt(offer);
+  assert.deepEqual([stopped, told], [2, 1]);
 });
 
 test('localhost keeps nothing unless it is asked to, and a refusal does no harm', async () => {

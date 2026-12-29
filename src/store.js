@@ -7,6 +7,7 @@ export const LISTS = ['tools', 'menus', 'ingredients', 'orders', 'buyers', 'read
 export const SINGLES = ['settings', 'plan'];
 const ASIDE = 'beforeRestore'; // what a restored file took the place of
 const ONLY = 'only'; // the key of a store with one record
+const REVISION = 'revision'; // a key beside what was set aside: it counts the writes, so that a page knows when another one wrote
 
 const settled = (request) => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
@@ -15,6 +16,9 @@ const settled = (request) => new Promise((resolve, reject) => {
 
 /** Her data is on this phone, and this page cannot use it. An empty kitchen instead would look as if it was gone. */
 export class OutOfReach extends Error {}
+
+/** Another page of the app wrote since this one read: what this one holds is old, and must not go over it. */
+export class ChangedElsewhere extends Error {}
 
 function open(steps) {
   return new Promise((resolve, reject) => {
@@ -69,7 +73,7 @@ export const placed = (list) => list.map((record, place) => ({ ...record, place 
 export const inPlace = (list) => [...list].sort((a, b) => (a.place ?? Infinity) - (b.place ?? Infinity) || 0).map(({ place, ...record }) => record);
 
 /**
- * { kept, read(), aside(), write(changes) }; kept is false when nothing outlives the page. Data of an older app is
+ * { kept, read(), aside(), write(changes), isBehind() }; kept is false when nothing outlives the page. Data of an older app is
  * brought up to date first; throws OutOfReach when there is data that this page cannot use. steps: others, for the tests.
  */
 export async function openStore({ steps = STEPS } = {}) {
@@ -80,7 +84,13 @@ export async function openStore({ steps = STEPS } = {}) {
     if (error instanceof OutOfReach) throw error;
     return memoryStore();
   }
-  database.onversionchange = () => database.close();
+  let isAway = false; // a newer app took the data over
+  database.onversionchange = () => {
+    isAway = true;
+    database.close();
+  };
+  const revisionNow = async () => (await settled(database.transaction(ASIDE).objectStore(ASIDE).get(REVISION))) ?? 0;
+  let revision = await revisionNow();
   return {
     kept: true,
 
@@ -97,20 +107,41 @@ export async function openStore({ steps = STEPS } = {}) {
     /** { at, stores, print } from the last restore, or undefined; written as `beforeRestore`. */
     aside: () => settled(database.transaction(ASIDE).objectStore(ASIDE).get(ONLY)),
 
-    /** Replaces the named stores, all of them or none. */
+    /** Replaces the named stores, all of them or none; never over what another page wrote (ChangedElsewhere). */
     write(changes) {
       return new Promise((resolve, reject) => {
-        const transaction = database.transaction(Object.keys(changes), 'readwrite');
+        if (isAway) throw new ChangedElsewhere();
+        const transaction = database.transaction([...new Set([...Object.keys(changes), ASIDE])], 'readwrite');
+        const aside = transaction.objectStore(ASIDE);
+        const before = revision;
+        let why;
         transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-        try {
-          replace(transaction, changes);
-        } catch (error) { // a record that cannot be stored: without this the stores emptied so far would stay empty
-          transaction.abort();
-          reject(error);
-        }
+        transaction.onabort = () => { // also when the phone is full
+          if (!(why instanceof ChangedElsewhere)) revision = before;
+          reject(why ?? transaction.error);
+        };
+        const asked = aside.get(REVISION);
+        asked.onsuccess = () => {
+          try {
+            if ((asked.result ?? 0) !== revision) throw new ChangedElsewhere();
+            replace(transaction, changes);
+            aside.put(revision + 1, REVISION);
+            revision += 1;
+          } catch (error) { // or a record that cannot be stored: without this the stores emptied so far would stay empty
+            why = error;
+            transaction.abort();
+          }
+        };
       });
+    },
+
+    /** Whether another page wrote since; also when the phone closed the data behind her back. Then only opening the page anew helps. */
+    async isBehind() {
+      try {
+        return isAway || (await revisionNow()) !== revision;
+      } catch {
+        return true;
+      }
     },
   };
 }
@@ -122,6 +153,7 @@ function memoryStore() {
     read: async () => structuredClone(stores),
     aside: async () => structuredClone(stores[ASIDE]),
     write: async (changes) => void Object.assign(stores, structuredClone(changes)),
+    isBehind: async () => false,
   };
 }
 
