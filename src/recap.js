@@ -1,5 +1,5 @@
 // What the coming orders ask for item by item, and finding an order again. Pure.
-import { paidOf, recapOf, totalOf } from './orders.js';
+import { isOwing, recapOf } from './orders.js';
 import { byMenu, mostFirst, variantOf } from './choices.js';
 import { goodsOf } from './packages.js';
 import { orders as words } from './words.js';
@@ -61,7 +61,7 @@ function found(map, key, make) {
 // ---------------------------------------------------------------- finding an order
 
 const FILTERS = {
-  unpaid: (order) => order.status !== 'cancelled' && totalOf(order) > paidOf(order),
+  unpaid: isOwing,
   waiting: (order) => order.status === 'waiting',
   clash: (order, clashes) => clashes.has(order.id),
 };

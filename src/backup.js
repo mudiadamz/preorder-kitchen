@@ -124,7 +124,7 @@ const isSettings = (settings) => isRecord(settings)
   && all(settings, ['prepareBefore', 'tidyMinutes', 'swapMinutes'], isAmount)
   && isListOf(settings.week, (day) => isRecord(day) && isMinute(day.start) && isMinute(day.end) && isDayHours(day)) && settings.week.length === 7
   && isRecord(settings.days) && Object.entries(settings.days).every(([date, day]) => isDate(date) && isRecord(day) && isDayHours(day))
-  && maybe(settings.lastBackupAt, isWhole);
+  && maybe(settings.lastBackupAt, isWhole) && maybe(settings.shopName, isText) && maybe(settings.payText, isText);
 
 function isMenu(menu, toolIds, menuById) {
   if (!isText(menu.name) || !isText(menu.unit) || !all(menu, ['price', 'finishPerUnit', 'earliestDaysBefore'], isAmount)) return false;

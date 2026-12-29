@@ -54,6 +54,7 @@ export function moneyLine({ label, value, onvalue }) {
   const problem = el('p', { class: 'problem', id: `${id}-problem`, hidden: true });
   const shownAs = (amount) => (amount ? rupiah(amount).replace('Rp', '') : '');
   const input = el('input', { id, class: 'money', inputmode: 'numeric', autocomplete: 'off', placeholder: '0', value: shownAs(value), 'aria-describedby': `${id}-problem` });
+  input.addEventListener('focus', () => input.select());
   const read = () => (input.value.trim() ? readRupiah(input.value) : 0);
   input.addEventListener('input', () => {
     const amount = read();

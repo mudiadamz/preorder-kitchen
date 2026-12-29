@@ -1,8 +1,8 @@
 // How an order is called in a row, a message or a title.
 import { shortRupiah } from '../money.js';
-import { paidOf, totalOf } from '../orders.js';
+import { isPartPaid, leftOf, totalOf, undecidedOf } from '../orders.js';
 import { byMenu, groupText } from '../choices.js';
-import { orders as words } from '../words.js';
+import { orders as words, payments as paymentWords } from '../words.js';
 
 export const labelOf = (order) => order.buyer || order.note || words.number(order.no);
 
@@ -13,10 +13,14 @@ export const itemsShort = (order) => byMenu(order.items).map((group) => groupTex
 export const itemsLong = (order, menus) =>
   byMenu(order.items).map((group) => groupText(group, menus.find((menu) => menu.id === group.menuId)?.unit)).join(', ');
 
+/** Where it stands, without its money; nothing to say of an order that is simply agreed. */
+export const statusOf = ({ status, holdsSlot }) => ({ cancelled: words.off, waiting: holdsSlot ? words.waiting : words.released, done: words.done })[status] ?? '';
+
 export function stateOf(order) {
-  if (order.status === 'cancelled') return words.off;
-  if (order.status === 'waiting') return order.holdsSlot ? words.waiting : words.released;
-  const left = totalOf(order) - paidOf(order);
+  const undecided = undecidedOf(order);
+  if (undecided) return `${words.off}, ${paymentWords.money(shortRupiah(undecided), isPartPaid(order))}`;
+  if (order.status === 'cancelled' || order.status === 'waiting') return statusOf(order);
+  const left = leftOf(order);
   const money = totalOf(order) <= 0 ? '' : left > 0 ? words.owes(shortRupiah(left)) : left < 0 ? words.over(shortRupiah(-left)) : words.paid;
-  return [order.status === 'done' && words.done, money].filter(Boolean).join(', ');
+  return [statusOf(order), money].filter(Boolean).join(', ');
 }

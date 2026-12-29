@@ -248,6 +248,10 @@ textarea { width: 100%; }
 .field input, .field select, .field textarea { width: 100%; }
 .pickup > select:first-of-type { flex: 1 1 9rem; min-width: 0; }
 .money { width: min(8rem, 45vw); text-align: right; }
+.pay { display: grid; gap: .5rem; margin: .5rem 0 1rem; }
+.entries { list-style: none; margin: 0 0 .5rem; padding: 0; }
+.entries li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-top: 1px solid var(--line); }
+.drop { flex: none; width: 3rem; padding: 0; border: 0; background: none; color: var(--soft); font-size: 1.375rem; line-height: 1; }
 .items { display: grid; gap: .75rem; }
 .item { display: grid; gap: .5rem; border: 1px solid var(--line); border-radius: .75rem; padding: .75rem; min-width: 0; }
 .item > * { min-width: 0; }

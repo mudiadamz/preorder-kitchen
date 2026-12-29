@@ -262,6 +262,13 @@ async function start() {
 
     settleStock,
 
+    /** { shopName, payText }: they stand in the bill, the schedule does not know them. */
+    setShop(fields) {
+      Object.assign(data.settings, fields);
+      write(['settings']);
+      changed();
+    },
+
     /** Items and goods of the shopping list go into the stock. Gives the way back. */
     bought(list) {
       settleStock();

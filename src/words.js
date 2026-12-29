@@ -340,6 +340,68 @@ export const orders = {
   clashWhy: 'Belum kebagian jadwal. Ganti jumlah atau tanggalnya, atau tambah jam kerjamu.',
 };
 
+export const payments = {
+  cameIn: 'Uang yang masuk',
+  record: 'Catat bayar',
+  rest: { none: 'lunas', left: (amount) => `sisanya ${amount}`, over: (amount) => `lebih ${amount}` },
+  recorded: (amount, name, rest) => `${amount} dari ${name} dicatat${rest && `, ${rest}`}.`,
+  over: (amount) => `Lebih bayar ${amount}.`,
+  overBack: 'Udah dibalikin',
+  isBack: (amount) => `${amount} dicatat udah dibalikin.`,
+  history: (count) => `Riwayat bayar (${count})`,
+  entries: { pay: (amount) => `masuk ${amount}`, refund: (amount) => `dibalikin ${amount}`, forfeit: (amount) => `hangus ${amount}` },
+  drop: (what) => `Hapus catatan ${what}`,
+  dropped: 'Catatannya dihapus.',
+  droppedWithRefund: 'Catatan masuk dan dibalikinnya dihapus.',
+  /** isPart: less came in than the order costs */
+  money: (amount, isPart) => `${isPart ? 'DP' : 'uang'} ${amount}`,
+  ask: (money) => `${money.charAt(0).toUpperCase()}${money.slice(1)}:`,
+  refund: 'Dibalikin',
+  forfeit: 'Hangus',
+  later: 'Batalin dulu, uangnya nanti',
+  decided: { refund: (money) => `${money.charAt(0).toUpperCase()}${money.slice(1)} dibalikin.`, forfeit: (money) => `${money.charAt(0).toUpperCase()}${money.slice(1)} hangus.` },
+  cancelTitle: (name) => `Batalin order ${name}?`,
+  owing: (count, amount) => `${count} order belum lunas, kurang ${amount}.`,
+  look: 'Lihat',
+  bill: 'Kirim tagihan',
+  billTitle: 'Tagihan',
+};
+
+/** What stands in a bill besides the order. */
+export const shop = {
+  title: 'Cara bayar',
+  pay: 'Bayarnya ke mana?',
+  payExample: 'Misalnya: transfer ke rekening 1234567890 a.n. Sari',
+  name: 'Nama usaha (boleh kosong)',
+  why: 'Dua-duanya ikut di teks tagihan ke pembeli.',
+  none: 'belum diisi',
+  filled: 'udah diisi',
+  missing: 'Cara bayarnya belum ada di teks ini.',
+  fill: 'Isi cara bayar',
+  change: 'Ubah cara bayar',
+  saved: 'Cara bayar disimpan.',
+};
+
+/** Files for Excel and Google Sheets: the buttons, and the words in the file. */
+export const table = {
+  title: 'Buka di Excel',
+  kinds: { orders: 'Order', shopping: 'Belanja' },
+  files: { orders: (date) => `order-po-${date}`, shopping: (date) => `belanja-po-sampai-${date}` },
+  excel: 'Buat Excel',
+  sheets: 'Buat Google Sheets',
+  made: (name) => `File dibikin: ${name}`,
+  noOrders: 'Belum ada order buat ditaruh di file.',
+  noShopping: 'Nggak ada yang perlu dibeli.',
+  wait: 'Jadwalnya lagi dihitung. Coba sebentar lagi.',
+  orderColumns: ['No', 'Pembeli', 'No. WA', 'Status', 'Tanggal ambil', 'Jam', 'Diambil/diantar', 'Alamat', 'Barang', 'Pilihan', 'Jumlah', 'Satuan', 'Harga', 'Jumlah harga', 'Diskon', 'Ongkir', 'Total', 'Udah masuk', 'Sisa', 'Catatan'],
+  statuses: { waiting: 'Nunggu DP', confirmed: 'Jadi', done: 'Udah diambil', cancelled: 'Batal' },
+  fetched: 'Diambil',
+  delivered: 'Diantar',
+  shoppingColumns: ['Bahan', 'Butuh', 'Punya', 'Kurang', 'Satuan', 'Beli (bungkus)', 'Isi bungkus', 'Harga per bungkus', 'Kira-kira harga'],
+  bases: { g: 'g', ml: 'ml', piece: 'pcs' },
+  noRecipe: (name) => `${name}: belum ada resepnya, belum ikut dihitung`,
+};
+
 export const orderCalendar = {
   earlier: 'Bulan sebelumnya',
   later: 'Bulan berikutnya',

@@ -29,14 +29,46 @@ export const newOrder = (fields) => ({
 
 export const nextNumber = (orders) => Math.max(0, ...orders.map((order) => order.no ?? 0)) + 1;
 
-export const totalOf = (order) => order.items.reduce((sum, item) => sum + item.units * item.price, 0) - order.discount + order.shippingFee;
-export const paidOf = (order) => order.payments.reduce((sum, { kind, amount }) => sum + (kind === 'refund' ? -amount : amount), 0);
+export const totalOf = (order) => Math.max(0, order.items.reduce((sum, item) => sum + item.units * item.price, 0) - order.discount + order.shippingFee);
+/** What came in and was not given back. A 'forfeit' is only her word that she keeps it: that money came in before. */
+export const paidOf = (order) => order.payments.reduce((sum, { kind, amount }) => sum + (kind === 'refund' ? -amount : kind === 'forfeit' ? 0 : amount), 0);
+
+/** What the buyer still owes, below zero when she paid too much. A cancelled order asks for nothing. */
+export const leftOf = (order) => (order.status === 'cancelled' ? 0 : totalOf(order) - paidOf(order));
+/** Too much came in. Without prices nobody can say so. */
+export const overOf = (order) => (totalOf(order) > 0 ? Math.max(0, -leftOf(order)) : 0);
+export const isPartPaid = (order) => paidOf(order) < totalOf(order);
+
+/** Money of a cancelled order that she did not say of yet whether it goes back. */
+export const undecidedOf = (order) => (order.status === 'cancelled'
+  ? Math.max(0, paidOf(order) - order.payments.reduce((sum, { kind, amount }) => sum + (kind === 'forfeit' ? amount : 0), 0)) : 0);
+
+export const paymentOf = (amount, at, kind = 'pay') => ({ at, amount, kind, note: '' });
+/** Without that entry. What was given back out of money that never came in goes with it, as few entries as will do. */
+export function withoutPayment(payments, entry) {
+  let rest = payments.filter((one) => one !== entry);
+  for (let short = -paidOf({ payments: rest }); short > 0; short = -paidOf({ payments: rest })) {
+    const back = rest.filter(({ kind }) => kind === 'refund').sort((a, b) => a.amount - b.amount);
+    const gone = back.find(({ amount }) => amount >= short) ?? back.at(-1);
+    rest = rest.filter((one) => one !== gone);
+  }
+  return rest;
+}
+/** For an order that goes on after all: what was kept counts for it again. */
+export const withoutForfeits = (payments) => payments.filter(({ kind }) => kind !== 'forfeit');
+
+/** All that buyers still owe: { count, amount }. The money of examples is no money. */
+export function owedIn(orders) {
+  const owing = orders.filter(isOwing);
+  return { count: owing.length, amount: owing.reduce((sum, order) => sum + leftOf(order), 0) };
+}
+export const isOwing = (order) => !order.isExample && leftOf(order) > 0;
 
 /** The payments after "this much has come in" was set to `paid`: the difference is one more entry, nothing is rewritten. */
 export function paymentsFor(order, paid, at) {
   const more = paid - paidOf(order);
   if (!more) return order.payments;
-  return [...order.payments, { at, amount: Math.abs(more), kind: more > 0 ? 'pay' : 'refund', note: '' }];
+  return [...order.payments, paymentOf(Math.abs(more), at, more > 0 ? 'pay' : 'refund')];
 }
 
 /** Units asked for, a menu (and variant) each, most first; `unsure` is the part that still waits for a down payment. */

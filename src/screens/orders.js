@@ -3,19 +3,20 @@ import { DAY, clockText, dayFromDate, dayOf, shortDate } from '../dates.js';
 import { button, el, moneyLine, openSheet, toast } from '../dom.js';
 import { exampleOrders } from '../examples.js';
 import { rupiah } from '../money.js';
-import { listed, nextNumber, paidOf, paymentsFor, phoneForLink, recapOf, toAskPickedUp, totalOf, waitingLong } from '../orders.js';
+import { leftOf, listed, nextNumber, owedIn, paidOf, paymentsFor, phoneForLink, recapOf, toAskPickedUp, waitingLong, withoutForfeits } from '../orders.js';
 import { SAFE, usesKitchen } from '../planner.js';
 import { clashingOrders } from '../progress.js';
 import { recapByMenu } from '../recap.js';
 import { dayRecap, downPaymentReminder, whatsappLink } from '../texts.js';
 import { recapInline, recapLine, unsureOf } from '../choices.js';
-import { common, late as lateWords, orders as words, paste as pasteWords } from '../words.js';
+import { common, late as lateWords, orders as words, paste as pasteWords, payments as paymentWords } from '../words.js';
 import { backupReminder } from './backup.js';
 import { calendarView } from './calendar.js';
-import { itemsLong, itemsShort, labelOf, stateOf } from './labels.js';
+import { itemsLong, itemsShort, labelOf, stateOf, statusOf } from './labels.js';
 import { orderFinder } from './order-finder.js';
 import { orderForm } from './order-form.js';
 import { pasteSheet } from './paste.js';
+import { billSheet, canPay, cancelOrder, moneyPart } from './payments.js';
 import { perItemView } from './per-item.js';
 import { shareSheet } from './share-sheet.js';
 import { dayLink } from './special-days.js';
@@ -64,6 +65,7 @@ export function ordersScreen(root, app) {
       backupReminder(app),
       ...asked.map(askPickedUp),
       ...waitingLong(orders, now).map((order) => askWaiting(order, now)),
+      owingLine(orders),
     ].filter(Boolean));
     const found = finder.find(clashes);
     if (view === 'items') {
@@ -83,6 +85,13 @@ export function ordersScreen(root, app) {
       folded('past', words.past(past.length), past, clashes, Boolean(found)),
       folded('cancelled', words.cancelled(cancelled.length), cancelled, clashes, Boolean(found)),
     ].filter(Boolean));
+  }
+
+  /** What all buyers together still owe, and the way to them; not while she looks for something. */
+  function owingLine(orders) {
+    const { count, amount } = owedIn(orders);
+    return count > 0 && view === 'list' && !finder.isFinding()
+      && el('p', { class: 'example-line' }, paymentWords.owing(count, rupiah(amount)), ' ', button(paymentWords.look, () => finder.only('unpaid'), 'link'));
   }
 
   /** She saw the question and went on: it is not asked twice. The order stays as it is. */
@@ -168,8 +177,6 @@ export function orderSheet(app, id) {
   const change = (draft) => () => orderForm(app, { id, draft });
   const cancelled = order.status === 'cancelled';
   const waiting = order.status === 'waiting';
-  const total = totalOf(order);
-  const paid = paidOf(order);
   const line = (label, value) => value && el('p', {}, el('span', { class: 'quiet-text' }, `${label}: `), value);
 
   let coming = 0;
@@ -181,7 +188,7 @@ export function orderSheet(app, id) {
     if (coming === null) return;
     const now = clock.now();
     sheet.close();
-    const payments = paymentsFor(order, paid + coming, now);
+    const payments = paymentsFor(order, paidOf(order) + coming, now);
     // Without a place in the kitchen the answer comes first: the form shows it before anything is agreed.
     if (!order.holdsSlot) return orderForm(app, { id, draft: { status: 'confirmed', holdsSlot: true, payments } });
     app.updateOrder(id, { status: 'confirmed', payments });
@@ -192,20 +199,18 @@ export function orderSheet(app, id) {
   const sheet = openSheet(name, el('div', { class: 'order-sheet' },
     el('p', {}, el('strong', {}, itemsLong(order, data.menus))),
     el('p', {}, words.forDay(dayText(order), clockText(order.pickMinute), order.delivery)),
-    el('p', {}, stateOf(order)),
+    statusOf(order) && el('p', {}, statusOf(order)),
     clash && el('p', { class: 'problem' }, `${words.clash}. ${words.clashWhy}`),
     line(words.phone, order.phone), order.delivery && line(words.address, order.address), order.buyer && line(words.note, order.note),
-    total > 0 && line(words.total, rupiah(total)), paid > 0 && line(words.paidIn, rupiah(paid)), paid > 0 && total > paid && line(words.left, rupiah(total - paid)),
+    moneyPart(app, order, () => sheet.close(), !clash),
     downPayment,
     el('div', { class: 'actions' },
       clash && act(lateWords.choices, () => tooLateSheet(app, id), 'main'),
-      !cancelled && act(words.change, change({}), waiting || clash ? '' : 'main'),
-      cancelled && act(words.backOn, change({ status: 'confirmed', holdsSlot: true }), 'main'),
+      leftOf(order) > 0 && act(paymentWords.bill, () => billSheet(app, id)),
+      !cancelled && act(words.change, change({}), waiting || clash || canPay(order) ? '' : 'main'),
+      cancelled && act(words.backOn, change({ status: 'confirmed', holdsSlot: true, payments: withoutForfeits(order.payments) }), 'main'),
       waiting && order.holdsSlot && act(words.release, () => release(app, order)),
       waiting && !order.holdsSlot && act(words.hold, change({ holdsSlot: true })),
-      !cancelled && order.status !== 'done' && act(words.cancel, () => {
-        app.updateOrder(id, { status: 'cancelled' });
-        toast(words.cancelledNow(name), { label: common.undo, run: () => app.updateOrder(id, { status: order.status }) });
-      }),
+      !cancelled && order.status !== 'done' && act(words.cancel, () => cancelOrder(app, order)),
       act(words.remove, () => toast(words.removed(name), { label: common.undo, run: app.removeOrders([id]) })))), common.close);
 }

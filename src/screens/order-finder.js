@@ -41,5 +41,5 @@ export function orderFinder({ data }, onchange) {
     return orders;
   }
 
-  return { node, find };
+  return { node, find, isFinding, only: (name) => set('', name) };
 }

@@ -7,7 +7,8 @@ import { clashingOrders, isComplete } from './progress.js';
 const CALM = 10_000; // ms: numbers typed closer together are one change, with one way back
 
 const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
-const without = (settings, ...names) => Object.fromEntries(Object.entries(settings).filter(([name]) => !['isExample', 'lastBackupAt', ...names].includes(name)));
+const NOT_OF_THE_KITCHEN = ['lastBackupAt', 'shopName', 'payText']; // the schedule does not know them, and no way back touches them
+const without = (settings, ...names) => Object.fromEntries(Object.entries(settings).filter(([name]) => !['isExample', ...NOT_OF_THE_KITCHEN, ...names].includes(name)));
 
 /** Which numbers are other ones now: 'dates' (single dates), 'hours', 'tools', or 'numbers' for all the rest. */
 export function changedPart(before, data) {
@@ -89,11 +90,11 @@ export function openWatch(data) {
       else settle();
       return found;
     },
-    /** Everything as it was. A backup made since then did happen. */
+    /** Everything as it was. A backup made since then did happen, and how to pay her is no number of the kitchen. */
     goBack() {
-      const { lastBackupAt } = data.settings;
+      const stays = Object.fromEntries(NOT_OF_THE_KITCHEN.map((name) => [name, data.settings[name]]));
       const { settings, tools, menus } = structuredClone(base);
-      Object.assign(data, { settings: { ...settings, lastBackupAt }, tools, menus });
+      Object.assign(data, { settings: { ...settings, ...stays }, tools, menus });
       usePlan();
       settle();
     },
