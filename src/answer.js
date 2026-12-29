@@ -19,31 +19,55 @@ export function finish(steps) {
  * The work that is in the kitchen before a new order comes. Planned freely; when that leaves something over, the
  * schedule that was kept (state.saved) stands as it is, and only what it never had room for is a clash: an order that
  * was saved although it did not fit must not push out one that did. An old order that clashes gives up what fails of
- * it (leaveOut): it is told apart, and does not turn other dates into a "no".
+ * it (leaveOut): it is told apart, and does not turn other dates into a "no". So does work made in part whose rest has
+ * no place (stuck).
+ * firm: the begun work with every hour it had, when `begun` lets go of hours still to come to catch up. Then the kept
+ * schedule is there to help, and is used only when it makes more.
  */
 export function standing(kitchen, state) {
-  const { now, begun = [], saved = [], ready = [] } = state;
+  const { now, begun = [], saved = [], ready = [], firm } = state;
   const orders = activeOrders(state.orders, now);
   const free = makePlan(kitchen, orders, now, { begun, ready });
-  if (!free.failed.length || !saved.length) return { orders, plan: free, begun, leaveOut: shareOf(free.failed), fixed: false };
-  const kept = makePlan(kitchen, orders, now, { begun: [...begun, ...saved], ready });
-  return { orders, plan: kept, begun: kept.loads, leaveOut: shareOf(kept.failed), fixed: true };
+  const freely = () => {
+    const lost = new Set(free.failed.filter((load) => load.unfinished).map((load) => load.id));
+    const still = begun.filter((load) => load.unfinished || !free.failed.includes(load)); // a pinned package with nothing in it is let go
+    return { orders, plan: free, begun: lost.size ? still.map((load) => (lost.has(load.id) ? { ...load, stuck: true } : load)) : still, leaveOut: unbegun(free.failed), fixed: false };
+  };
+  if (!free.failed.length || !(saved.length || firm)) return freely();
+  const kept = makePlan(kitchen, orders, now, { begun: [...(firm ?? begun), ...saved], ready });
+  if (firm && kept.failed.length >= free.failed.length) return freely();
+  return { orders, plan: kept, begun: kept.loads.map((load) => (load.unfinished ? { ...load, stuck: true } : load)), leaveOut: unbegun(kept.failed), fixed: true };
 }
+
+const unbegun = (failed) => shareOf(failed.filter((load) => !load.unfinished)); // begun work is taken off by itself
 
 export const ordersIn = (loads) => [...new Set(loads.flatMap((load) => load.for.map((part) => part.orderId)))];
 
-/** The schedule after orders or numbers changed, without a new question. Who does not fit with room to spare is
- * tried without it (squeezed); who still does not is a clash. */
-export function rearrange(kitchen, state) {
+/**
+ * The schedule after orders or numbers changed, or after "belum". state.unpinned: the same work with its pins let go. It is
+ * used when that saves an order, or its room to spare: a pin is only a wish.
+ */
+export function rearrange(kitchen, { unpinned, ...state }) {
+  const kept = arranged(kitchen, state);
+  if (!unpinned || !(kept.clashes.length || kept.squeezed.length)) return kept;
+  const free = arranged(kitchen, unpinned);
+  return (free.clashes.length - kept.clashes.length || free.squeezed.length - kept.squeezed.length) < 0 ? free : kept;
+}
+
+/** The schedule for these orders, without a new question. Who does not fit with room to spare is
+ * tried without it (squeezed), then everybody; who still does not is a clash. */
+function arranged(kitchen, state) {
   const first = standing(kitchen, state).plan;
   const failing = ordersIn(first.failed);
-  const squeezed = state.orders.filter((order) => failing.includes(order.id) && (order.slack ?? 1) > 1).map((order) => order.id);
-  if (squeezed.length) {
+  const roomy = activeOrders(state.orders, state.now).filter((order) => (order.slack ?? 1) > 1).map((order) => order.id);
+  let best = { plan: first, squeezed: [], clashes: failing };
+  for (const squeezed of [roomy.filter((id) => failing.includes(id)), roomy]) {
+    if (!best.clashes.length || !squeezed.length) continue;
     const orders = state.orders.map((order) => (squeezed.includes(order.id) ? { ...order, slack: 1 } : order));
-    const second = standing(kitchen, { ...state, orders }).plan;
-    if (second.failed.length < first.failed.length) return { plan: second, squeezed, clashes: ordersIn(second.failed) };
+    const { plan } = standing(kitchen, { ...state, orders });
+    if (plan.failed.length < best.plan.failed.length) best = { plan, squeezed, clashes: ordersIn(plan.failed) };
   }
-  return { plan: first, squeezed: [], clashes: failing };
+  return best;
 }
 
 /** state: { orders, now, begun, saved, ready }, what is in the kitchen already. */

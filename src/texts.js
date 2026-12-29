@@ -17,8 +17,26 @@ export function replyFor({ say, what, pickDate, pickMinute, suggestions = [], am
   return `${sorry} Yang masih bisa: ${options.join(', atau ')}. ${options.length > 1 ? 'Mau yang mana?' : 'Mau?'}`;
 }
 
+/** To a buyer who was told yes. what: the whole order; amountOf(units): less of it. Longer hours are her own business. */
+export function sorryFor({ buyer, what, pickDate, pickMinute, suggestions = [], amountOf }) {
+  const useful = suggestions.filter(({ kind }) => ['time', 'amount', 'date'].includes(kind));
+  const sure = useful.filter((one) => one.say === 'fits');
+  const options = (sure.length ? sure : useful).map((one) => ({
+    time: () => `jamnya mundur jadi ${clockText(one.pickMinute)} di hari yang sama`,
+    amount: () => `${amountOf(one.units)} dulu di jam semula`,
+    date: () => `semuanya hari ${day(one.pickDate)} jam ${clockText(pickMinute)}`,
+  })[one.kind]());
+  const sorry = `Halo Kak${buyer ? ` ${buyer}` : ''}, maaf banget, order ${what} buat ${day(pickDate)} jam ${clockText(pickMinute)} nggak keburu.`;
+  if (!options.length) return `${sorry} Enaknya gimana ya, Kak?`;
+  const list = options.length > 1 ? `${options.slice(0, -1).join(', ')}, atau ${options.at(-1)}` : options[0];
+  return `${sorry} Yang masih bisa: ${list}. ${options.length > 1 ? 'Kakak mau yang mana?' : 'Gimana, Kak?'}`;
+}
+
 export const soonestReply = ({ what, pickDate, pickMinute }) =>
   `Kak, ${what} paling cepat jadi ${day(pickDate)} jam ${clockText(pickMinute)}. Mau?`;
+
+/** For her WhatsApp status. amounts: "14 toples Nastar", each for itself: "atau" stays, or it reads as all of them together. */
+export const roomStatus = ({ pickDate, amounts }) => `PO ${day(pickDate)} masih bisa: ${amounts.join(', atau ')}. Chat ya Kak.`;
 
 /** To a buyer whose place is held. Says no price: the total is in the bill. */
 export const downPaymentReminder = ({ buyer, what, pickDate }) =>
@@ -29,6 +47,19 @@ export function dayRecap({ date, items, count, unsure }) {
   const isSplit = items.some((item) => item.includes(', ')); // a menu with its choices has commas of its own
   const list = isSplit ? ` (${count} order):${items.map((item) => `\n- ${item}`).join('')}` : `: ${items.join(', ')} (${count} order)`;
   return `Rekap ${date}${list}${unsure ? `\nBelum pasti: ${unsure}` : ''}`;
+}
+
+/**
+ * A day of work, for who helps her. rows: [{ text, isDone }], pickups: [{ time, who, what, isDelivered, isWaiting, isClash }].
+ * Without a date there is no heading: in her calendar the date is there already.
+ */
+export function dayPlan({ date, rows, pickups }) {
+  const notes = (one) => [one.isDelivered && 'diantar', one.isWaiting && 'belum DP', one.isClash && 'masih bentrok'].filter(Boolean).join(', ');
+  return [
+    ...(date ? [`*Jadwal ${date}*`] : []),
+    ...(rows.length ? rows.map(({ text, isDone }) => `- ${text}${isDone ? ' (udah)' : ''}`) : ['Nggak ada yang dibikin.']),
+    ...(pickups.length ? ['', 'Diambil:', ...pickups.map((one) => `- ${one.time} ${one.who}: ${one.what}${notes(one) && ` (${notes(one)})`}`)] : []),
+  ].join('\n');
 }
 
 /** The same for all days to come, item by item. */

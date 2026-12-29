@@ -31,6 +31,9 @@ export const startOf = (load) => Math.min(...stepsOf(load).map(([start]) => star
 /** The tool a load was planned in, or null. Its menu may have moved to another one, or to none, since the work began. */
 export const toolIdOf = (menu, load) => (load.toolId === undefined ? menu.toolId : load.toolId) ?? null;
 
+/** Until when the dough of a load may go into its tool. usedAt: when she said that it is still good, old as it is. */
+export const doughUntil = (menu, load) => Math.max(load.prep.at(-1)[1] + menu.chill, load.usedAt ?? -Infinity) + menu.doughWait;
+
 // ---------------------------------------------------------------- needs
 
 /**
@@ -327,7 +330,7 @@ function openSlots(kitchen, firstDay) {
   return days.get(firstDay);
 }
 
-function openBench(kitchen, now, unlimited) {
+export function openBench(kitchen, now, unlimited = {}) {
   const firstDay = dayOf(now);
   const base = firstDay * DAY;
   const { people, home } = openSlots(kitchen, firstDay);
@@ -342,16 +345,21 @@ function openBench(kitchen, now, unlimited) {
     kitchen,
     hands,
     swap,
+    grid: GRID,
+    toSlots,
+    toMoments,
     now: Math.ceil((now - base) / GRID),
     slotFrom: (moment) => Math.max(0, Math.ceil((moment - base) / GRID)),
     slotBy: (moment) => Math.floor((moment - base) / GRID),
+    slotAfter: (moment) => Math.ceil((moment - base) / GRID), // below 0 for what ended before today
     toolOf: (menu) => tools.get(menu.toolId),
-    book(load) {
-      for (const [start, end] of toSlots([...load.prep, ...load.finish])) hands.book(start, end);
+    /** by: -1 gives its hours back */
+    book(load, by = 1) {
+      for (const [start, end] of toSlots([...load.prep, ...load.finish])) hands.book(start, end, by);
       if (!load.tool) return;
       const [[start, end]] = toSlots([load.tool]);
-      tools.get(toolIdOf(kitchen.menu(load.menuId), load))?.book(start, end); // she may have thrown that tool out
-      hands.book(start, start + swap);
+      tools.get(toolIdOf(kitchen.menu(load.menuId), load))?.book(start, end, by); // she may have thrown that tool out
+      hands.book(start, start + swap, by);
     },
     times: ({ prep, tool, finish, sittings }) => ({
       prep: toMoments(prep), tool: tool && toMoments([tool])[0], finish: toMoments(finish),
@@ -363,7 +371,7 @@ function openBench(kitchen, now, unlimited) {
 // ---------------------------------------------------------------- placing one load
 
 /** Slots each step takes. Resting dough and taking trays in and out do not run over; the rest does. */
-function sizesOf(load, { kitchen, swap }) {
+export function sizesOf(load, { kitchen, swap }) {
   const menu = kitchen.menu(load.menuId);
   const roomy = (minutes) => slotsFor(minutes * load.slack);
   return {
@@ -485,6 +493,96 @@ const placeEarly = orLoose((load, bench, loose) => {
   return null;
 });
 
+// ---------------------------------------------------------------- the rest of a load that was made in part
+
+/**
+ * load.unfinished: its steps are the ones that are made, what follows them has no hour (yet). Only that is placed: the
+ * dough is used, the cakes that came out of the oven are packed. Gives the new steps alone.
+ */
+const placeRest = (isEarly) => orLoose((load, bench, loose) => {
+  const { hands, kitchen, now } = bench;
+  const menu = kitchen.menu(load.menuId);
+  const due = bench.slotBy(load.dueAt);
+  const open = Math.max(now, bench.slotFrom(load.openAt));
+  const left = leftToFinish(load, kitchen);
+  const size = sizesOf(left, bench);
+  const finishAfter = (ready) => latestFinish(left, size, bench, due, Math.max(open, ready), loose);
+  const only = (end, tool = null) => end && { prep: [], tool, ...end };
+
+  if (load.pack) return only(finishAfter(now));
+  if (load.tool) return only(finishAfter(bench.slotAfter(load.tool[1]) + size.cool));
+  const rested = bench.slotAfter(load.prep.at(-1)[1]) + size.chill;
+  if (!menu.toolId) return only(finishAfter(rested + size.cool));
+
+  const lane = bench.toolOf(menu);
+  const first = Math.max(open, rested);
+  const last = Math.min(bench.slotBy(doughUntil(menu, load)), due - size.tool - size.cool);
+  for (let turn = 0; turn <= last - first; turn++) {
+    const start = isEarly ? first + turn : last - turn;
+    const baked = start + size.tool;
+    if (!hands.isFree(start, start + bench.swap) || !lane.isFree(start, baked)) continue;
+    const end = hands.holding([[start, start + bench.swap]], () => finishAfter(baked + size.cool));
+    if (end) return only(end, [start, baked]);
+  }
+  return null;
+});
+const restEarly = placeRest(true);
+const restLate = placeRest(false);
+
+/** The load with only the units that are not packed or decorated yet. */
+function leftToFinish(load, kitchen) {
+  if (!load.sittings) return load;
+  const menu = kitchen.menu(load.menuId);
+  const finished = load.sittings.flatMap((sitting) => sitting.for).map((one) => ({ ...one }));
+  const parts = load.for.map((part) => {
+    let { units } = part;
+    for (const one of finished.filter((other) => sameVariant(other, part))) {
+      const here = Math.min(units, one.units);
+      units -= here;
+      one.units -= here;
+    }
+    return { ...part, units };
+  });
+  return { ...load, for: parts, work: parts.reduce((sum, { variantId, units }) => sum + units * (load.pack ? menu.finishPerUnit : unitOf(menu, variantId).finish), 0) };
+}
+
+/** What was made and what is planned after it, as one load again. */
+function wholeAgain({ unfinished, ...load }, kitchen, times) {
+  const add = (steps) => ({ prep: steps.prep, tool: steps.tool ?? times.tool, finish: [...steps.finish, ...times.finish] });
+  const whole = { ...load, ...add(load), ...(load.planned && { planned: add(load.planned) }) }; // see ticks.js
+  if (!load.sittings) return times.sittings ? { ...whole, sittings: times.sittings } : whole;
+  const left = leftToFinish(load, kitchen).for.filter(({ units }) => units).map(({ variantId, units }) => ({ ...(variantId && { variantId }), units }));
+  const later = times.sittings ?? (times.finish.length ? [{ day: dayOf(times.finish[0][0]), for: left }] : []);
+  const sittings = load.sittings.map((sitting) => ({ ...sitting }));
+  for (const sitting of later) {
+    const same = sittings.find(({ day }) => day === sitting.day);
+    if (same) same.for = [...same.for, ...sitting.for];
+    else sittings.push(sitting);
+  }
+  return { ...whole, sittings };
+}
+
+/** A load made in part follows its orders as they are now: when they are picked up, and with how much room to spare. */
+function asOrdered(kitchen, load, orders, packed) {
+  const parts = load.for.flatMap(({ key, orderId }) => {
+    const order = orders.find(({ id }) => id === orderId);
+    if (!order) return [];
+    const pickup = pickupOf(order);
+    const [, item, inside] = key.slice(orderId.length).split('/');
+    const from = inside === undefined ? Infinity : packed.get(`${orderId}/${item}`)?.from ?? Infinity;
+    return [{ due: Math.min(pickup - kitchen.settings.prepareBefore, from), day: dayOf(pickup), slack: order.slack ?? 1 }];
+  });
+  if (!parts.length) return load;
+  const menu = kitchen.menu(load.menuId);
+  return {
+    ...load,
+    ...(menu.toolId && !load.tool && { bake: menu.bake }),
+    slack: Math.min(...parts.map(({ slack }) => slack)),
+    dueAt: Math.min(...parts.map(({ due }) => due)),
+    openAt: (Math.max(...parts.map(({ day }) => day)) - earliestFor(menu, kitchen.menu)) * DAY,
+  };
+}
+
 // ---------------------------------------------------------------- the whole plan
 
 const inOrder = (place, compare) => ({ place, sort: (loads) => [...loads].sort((a, b) => compare(a, b, loads)) });
@@ -517,8 +615,10 @@ export function shuffledWay(attempt) {
 }
 
 /**
- * The schedule for these orders. begun loads keep their place. Tries a few ways and takes the first that places
- * everything, else the one that leaves the least. quick: stop a way at its first failure (only "does it fit" counts).
+ * The schedule for these orders. begun loads keep their place; of the unfinished ones among them the rest is placed,
+ * before all other making, as their dough cannot wait. One whose rest has no place is in both loads and failed; stuck:
+ * that is known, do not try it again. Tries a few ways and takes the first that places everything, else the one that
+ * leaves the least. quick: stop a way at its first failure (only "does it fit" counts).
  */
 export function makePlan(kitchen, orders, now, { begun = [], ready, leaveOut, quick = false, unlimited = {}, ways = standardWays(kitchen) } = {}) {
   counter.plans++;
@@ -526,6 +626,8 @@ export function makePlan(kitchen, orders, now, { begun = [], ready, leaveOut, qu
   const packing = loadsOf(kitchen, needs.filter((need) => need.pack));
   const making = needs.filter((need) => !need.pack);
   const packedBefore = packedIn(begun);
+  const whole = begun.filter((load) => !load.unfinished || load.stuck);
+  const inPart = begun.filter((load) => load.unfinished && !load.stuck);
 
   let best = null;
   for (const way of ways) {
@@ -536,22 +638,37 @@ export function makePlan(kitchen, orders, now, { begun = [], ready, leaveOut, qu
     const placeAll = (loads) => {
       for (const load of way.sort(loads)) {
         if (quick && failed.length) return;
-        const steps = way.place(load, bench);
+        const isEarly = way.place === placeEarly || load.usedAt !== undefined; // old dough does not get older than it has to
+        const place = !load.unfinished ? way.place : isEarly ? restEarly : restLate;
+        const steps = place(load, bench);
         if (!steps) {
           failed.push(load);
           continue;
         }
-        const done = { ...load, ...bench.times(steps) };
-        bench.book(done);
-        placed.push(done);
+        const times = bench.times(steps);
+        bench.book({ ...load, ...times }); // of an unfinished load the made steps are booked already
+        placed.push(load.unfinished ? wholeAgain(load, kitchen, times) : { ...load, ...times });
       }
     };
 
-    placeAll(packing); // first: what goes into a package has to be ready before the first one is put together
+    const rest = (loads) => loads.map((load) => asOrdered(kitchen, load, orders, packedIn([...begun, ...placed])));
+    placeAll([...rest(inPart.filter((load) => load.pack)), ...packing]); // first: what goes into a package has to be ready before the first one is put together
+    placeAll(rest(inPart.filter((load) => !load.pack)));
     placeAll(loadsOf(kitchen, dueBeforePacking(making, packedBefore, packedIn(placed))));
 
-    if (!best || failed.length < best.failed.length) best = { loads: [...begun, ...placed], failed, usedReady };
+    if (!best || failed.length < best.failed.length) best = { loads: [...whole, ...placed, ...failed.filter((load) => load.unfinished)], failed, usedReady };
     if (!failed.length) break;
   }
-  return best;
+  return best.failed.length ? withoutEmptyPacks(kitchen, best, now) : best;
+}
+
+/** Packages of which nothing that goes in is made are not put together: they fail as well, and their hours are free,
+ * also when those were kept or pinned. With something in them they keep their hours, and so does packing that began. */
+function withoutEmptyPacks(kitchen, plan, now) {
+  const isToCome = (load) => !load.ticks && !load.unfinished && startOf(load) >= now;
+  const made = [...plan.loads.flatMap((load) => load.for), ...plan.usedReady].map(({ key }) => key);
+  const isEmpty = (load) => load.pack && isToCome(load) && kitchen.menu(load.menuId).parts.length > 0
+    && load.for.every((part) => !made.some((key) => key.startsWith(`${part.key}/`)));
+  const empty = plan.loads.filter(isEmpty);
+  return empty.length ? { ...plan, loads: plan.loads.filter((load) => !empty.includes(load)), failed: [...plan.failed, ...empty] } : plan;
 }

@@ -69,6 +69,15 @@ test('what the app cannot work with is refused', () => {
   for (const [name, change] of Object.entries(changes)) assert.equal(problemAfter(change), 'broken', name);
 });
 
+test('dough that waited too long goes along in the file; a damaged one does not come in', () => {
+  const stores = example();
+  const { tool, finish, ...load } = stores.plan.loads.find((one) => one.tool);
+  const dough = { ...load, tool: null, finish: [], unfinished: true, id: 'dough' };
+  const planWith = (oldDough) => readBackup(fileOf({ ...stores, plan: { ...stores.plan, oldDough } })).stores.plan;
+  assert.deepEqual(planWith([dough]).oldDough, [dough]);
+  for (const bad of ['x', [{}], [{ ...dough, prep: [] }]]) assert.equal(planWith(bad)?.oldDough, undefined, JSON.stringify(bad));
+});
+
 test('a damaged schedule does not cost her the orders: it is made again', () => {
   for (const plan of [null, 'x', { loads: [{}] }, { loads: 3 }]) {
     const found = readBackup(fileOf(example(), ({ stores }) => { stores.plan = plan; }));

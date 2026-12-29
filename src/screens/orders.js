@@ -9,8 +9,9 @@ import { clashingOrders } from '../progress.js';
 import { recapByMenu } from '../recap.js';
 import { dayRecap, downPaymentReminder, whatsappLink } from '../texts.js';
 import { recapInline, recapLine, unsureOf } from '../choices.js';
-import { common, orders as words, paste as pasteWords } from '../words.js';
+import { common, late as lateWords, orders as words, paste as pasteWords } from '../words.js';
 import { backupReminder } from './backup.js';
+import { calendarView } from './calendar.js';
 import { itemsLong, itemsShort, labelOf, stateOf } from './labels.js';
 import { orderFinder } from './order-finder.js';
 import { orderForm } from './order-form.js';
@@ -18,6 +19,7 @@ import { pasteSheet } from './paste.js';
 import { perItemView } from './per-item.js';
 import { shareSheet } from './share-sheet.js';
 import { dayLink } from './special-days.js';
+import { tooLateSheet } from './too-late.js';
 
 const dayText = (order) => shortDate(dayFromDate(order.pickDate));
 const whenText = (order) => `${dayText(order)} ${clockText(order.pickMinute)}`;
@@ -28,6 +30,8 @@ export function ordersScreen(root, app) {
   let asked = [];
   let view = 'list';
   const finder = orderFinder(app, () => refresh());
+  let clashes = new Set();
+  const calendar = calendarView(app, (order, isToday) => row(order, clashes, isToday));
   const head = el('div');
   const body = el('div');
   const views = Object.entries(words.views).map(([name, label]) => el('button', { type: 'button', 'aria-pressed': String(name === view), onclick: () => show(name) }, label));
@@ -42,7 +46,7 @@ export function ordersScreen(root, app) {
   function refresh() {
     const now = clock.now();
     const { orders } = data;
-    const clashes = app.isPlanning() ? new Set() : clashingOrders(data, now);
+    clashes = app.isPlanning() ? new Set() : clashingOrders(data, now);
     asked = toAskPickedUp(orders, now);
     const add = button(words.add, () => orderForm(app), 'main');
     const paste = button(pasteWords.open, () => pasteSheet(app));
@@ -65,6 +69,12 @@ export function ordersScreen(root, app) {
     if (view === 'items') {
       finder.node.hidden = true; // it finds orders, this view adds them up
       body.replaceChildren(...perItemView({ days: listed(orders, now).days, menus: data.menus, opened, openOrder: (id) => orderSheet(app, id) }));
+      return;
+    }
+    if (view === 'calendar') {
+      finder.node.hidden = true;
+      calendar.refresh();
+      if (calendar.node.parentNode !== body) body.replaceChildren(calendar.node);
       return;
     }
     const { days, past, cancelled } = listed(found ?? orders, now);
@@ -188,7 +198,8 @@ export function orderSheet(app, id) {
     total > 0 && line(words.total, rupiah(total)), paid > 0 && line(words.paidIn, rupiah(paid)), paid > 0 && total > paid && line(words.left, rupiah(total - paid)),
     downPayment,
     el('div', { class: 'actions' },
-      !cancelled && act(words.change, change({}), waiting ? '' : 'main'),
+      clash && act(lateWords.choices, () => tooLateSheet(app, id), 'main'),
+      !cancelled && act(words.change, change({}), waiting || clash ? '' : 'main'),
       cancelled && act(words.backOn, change({ status: 'confirmed', holdsSlot: true }), 'main'),
       waiting && order.holdsSlot && act(words.release, () => release(app, order)),
       waiting && !order.holdsSlot && act(words.hold, change({ holdsSlot: true })),

@@ -3,11 +3,12 @@
 import { DAY, dateOfDay, dayOf, minuteOf } from './dates.js';
 import { withDays } from './kitchen.js';
 import { HORIZON_DAYS, SAFE, makePlan, pickupOf, stepsOf } from './planner.js';
-import { firstStart, standing, surelyTooMuch, unmade } from './answer.js';
+import { firstStart, ordersIn, rearrange, standing, surelyTooMuch, unmade } from './answer.js';
 
 const DATES_TRIED = 7;
 const SOONEST_WITHIN = 14;
 const OVERTIME = [60, 120, 180];
+const HALF_HOUR = 30; // the hours that can be picked
 
 /** Gives a function that makes one schedule and returns it, or null when something is left over. */
 function trial(kitchen, state) {
@@ -78,6 +79,40 @@ export function* advising(kitchen, state, order) {
   if (hours) yield hours;
 
   if (safe && most > safe) yield { kind: 'atMost', units: most, say: 'tight' };
+}
+
+/**
+ * For an order that was agreed on and is late now: first a later hour of the same day, the least to ask of a buyer
+ * ({ kind: 'time', pickMinute }), then all of the above. After closing time nothing more is made, so later hours are of no use.
+ */
+export function* advisingLate(kitchen, state, order) {
+  const tryPlan = trial(kitchen, state);
+  yield;
+  const day = dayOf(pickupOf(order));
+  const closes = kitchen.hours(day)?.to ?? 0;
+  const last = Math.min(Math.ceil((closes + kitchen.settings.prepareBefore) / HALF_HOUR) * HALF_HOUR, DAY - HALF_HOUR);
+  const time = yield* firstOf(SAFE, 1, function* (slack) {
+    for (let pickMinute = (Math.floor(order.pickMinute / HALF_HOUR) + 1) * HALF_HOUR; pickMinute <= last; pickMinute += HALF_HOUR) {
+      const later = { ...order, pickMinute };
+      if (pickupOf(later) > state.now && tryPlan(later, slack)) return { kind: 'time', pickMinute };
+      yield;
+    }
+    return null;
+  });
+  if (time) yield time;
+  for (const found of advising(kitchen, state, order)) {
+    yield found?.kind === 'hours' && !holds(kitchen, state, order, found.days) ? undefined : found;
+  }
+}
+
+/**
+ * Longer hours are for the whole kitchen: everything is planned again with them, and another order that is late may take
+ * the room that was found for this one. So they are offered only when this order gets it, and nobody loses his place.
+ */
+function holds(kitchen, state, order, days) {
+  const known = [...ordersIn(standing(kitchen, state).plan.failed)];
+  const { clashes } = rearrange(withDays(kitchen, days), { ...state, saved: [], orders: [...state.orders, order] });
+  return !clashes.includes(order.id) && clashes.every((id) => known.includes(id));
 }
 
 /** First with room to spare; only when nothing is found, without. */

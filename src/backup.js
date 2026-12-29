@@ -134,7 +134,13 @@ const isOrder = (order, menuById) => isDate(order.pickDate) && isMinute(order.pi
   && all(order, ['discount', 'shippingFee'], isAmount)
   && all(order, ['buyer', 'phone', 'note', 'address'], (text) => maybe(text, isText));
 
-const isPlan = (plan) => isRecord(plan) && isListOf(plan.loads, (load) => isRecord(load) && isText(load.id) && isText(load.menuId)
+const isPlan = (plan) => isRecord(plan) && isListOf(plan.loads, isLoad)
+  && maybe(plan.oldDough, (loads) => isListOf(loads, (load) => isLoad(load) && load.prep.length > 0));
+
+const isLoad = (load) => isRecord(load) && isText(load.id) && isText(load.menuId)
   && isListOf(load.for, (part) => isRecord(part) && isText(part.key) && isText(part.orderId))
   && maybe(load.toolId, isText) && maybe(load.bake, isAmount)
-  && isListOf(load.prep, isSpan) && isListOf(load.finish, isSpan) && maybe(load.tool, isSpan));
+  && hasTimes(load) && maybe(load.ticks, (ticks) => isListOf(ticks, isTick) && isRecord(load.planned) && hasTimes(load.planned));
+
+const hasTimes = ({ prep, tool, finish }) => isListOf(prep, isSpan) && isListOf(finish, isSpan) && maybe(tool, isSpan);
+const isTick = (tick) => isRecord(tick) && isText(tick.id) && isWhole(tick.start) && isWhole(tick.at);

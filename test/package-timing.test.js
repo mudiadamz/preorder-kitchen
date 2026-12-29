@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advising } from '../src/advice.js';
-import { answer } from '../src/answer.js';
+import { answer, rearrange } from '../src/answer.js';
 import { dueBeforePacking, earliestFor, packedIn } from '../src/package-timing.js';
 import { SAFE, makePlan, startOf } from '../src/planner.js';
 import { MON8, WED16, at, dateAt, kitchen, order, problemsOf, said } from './helpers.js';
@@ -55,6 +55,42 @@ test('parts that are made ask for no more time, only the packing does', () => {
   const now = startOf(packs(plan)[0]) - 5;
   const { say, numbers } = ask(plain, { orders: [], now, begun: plan.loads.filter((load) => startOf(load) < now) }, six);
   assert.deepEqual([say, numbers.hands.need, numbers.tools.length], ['fits', 60, 0]);
+});
+
+test('an order that is saved although nothing of it can be made gets no hours to put its hampers together', () => {
+  const menusOf = (loads) => [...new Set(loads.map(({ menuId }) => menuId))].sort();
+  const none = makePlan(plain, [order([['hampers', 2]], at(0, 10), { id: 'sari' })], MON8);
+  assert.deepEqual([menusOf(none.loads), menusOf(none.failed)], [[], ['hampers', 'kastengel', 'nastar']]);
+
+  const slow = kitchen({ menus: [{ ...plain.menu('kastengel'), id: 'slow', name: 'Slow', bake: 400 }, boxOf({ parts: [{ id: 'n', menuId: 'nastar', units: 1 }, { id: 's', menuId: 'slow', units: 1 }] })] });
+  const some = makePlan(slow, [order([['box', 2]], at(0, 14), { id: 'sari' })], MON8);
+  assert.deepEqual([menusOf(some.loads), menusOf(some.failed)], [['box', 'nastar'], ['slow']], 'what is made is put together');
+
+  const ready = [{ id: 'r', menuId: 'nastar', units: 2, madeOn: dateAt(0) }];
+  const shelf = makePlan(plain, [order([['hampers', 2]], at(0, 10), { id: 'sari' })], MON8, { ready });
+  assert.deepEqual([menusOf(shelf.loads), menusOf(shelf.failed)], [['hampers'], ['kastengel']], 'so is what stands on the shelf');
+});
+
+test('kept or pinned hours to put hampers together go too, once nothing goes into them; begun packing stays', () => {
+  const sari = order([['hampers', 2]], at(0, 17), { id: 'sari' });
+  const pack = { ...packs(makePlan(plain, [sari], MON8))[0], id: 'pack' };
+  const now = startOf(pack) - 30; // too late for what goes in
+  for (const more of [{}, { pinned: true }]) {
+    const { plan, clashes } = rearrange(plain, { orders: [sari], now, begun: [{ ...pack, ...more }] });
+    assert.deepEqual([plan.loads, clashes], [[], ['sari']]);
+    const got = answer(plain, { orders: [sari], now, begun: [{ ...pack, ...more }] }, order([['risol', 1]], at(2, 16)));
+    assert.deepEqual([got.say, packs(got.plan)], ['fits', []]);
+  }
+  const { plan } = rearrange(plain, { orders: [sari], now: startOf(pack) + 5, begun: [pack] });
+  assert.deepEqual(plan.loads, [pack]);
+});
+
+test('the hours of hampers that are not made are there for another order', () => {
+  const sari = order([['hampers', 2]], at(0, 10), { id: 'sari', slack: SAFE });
+  const cakes = order([['risol', 8]], at(0, 10));
+  const beside = ask(plain, { ...empty, orders: [sari] }, cakes);
+  assert.deepEqual([beside.say, beside.clashes], ['fits', ['sari']]);
+  assert.ok(beside.plan.loads.every((load) => !load.pack));
 });
 
 test('jars on the shelf go into the package', () => {

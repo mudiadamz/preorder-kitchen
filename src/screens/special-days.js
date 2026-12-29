@@ -1,9 +1,10 @@
 // Dates that are not like the others: the page in the kitchen, and the form that every date opens.
-import { dayOf, shortDate } from '../dates.js';
+import { clockText, dayFromDate, dayOf, duration, shortDate } from '../dates.js';
 import { button, dateOptions, el, numberLine, openSheet, timeSelect, toast } from '../dom.js';
+import { openKitchen, withDays } from '../kitchen.js';
 import { HORIZON_DAYS } from '../planner.js';
 import { LONGEST, daysWith, daysWithout, draftOf, draftProblem, movedTo, rangeText, specialDays, specialText, writtenOver } from '../special-days.js';
-import { common, kitchen as kitchenWords, menus as menuWords, orderForm, problems, specialDays as words } from '../words.js';
+import { common, fit as fitWords, kitchen as kitchenWords, menus as menuWords, orderForm, problems, specialDays as words } from '../words.js';
 
 /** These records from now on, with a way back. What they do to the orders is told above the screen (change-notice.js). */
 export function keepDays(app, days, said) {
@@ -12,6 +13,18 @@ export function keepDays(app, days, said) {
   const keep = (records) => app.setKitchen({ settings: { ...data.settings, days: records } });
   keep(days);
   toast(said, { label: common.undo, run: () => keep(before) }); // the dates alone: what else she changed since then stays
+}
+
+/** A suggestion of longer hours (see advice.js): "Kerja sampai 18.00" */
+export function longerText({ days, extra }) {
+  const ends = new Set(Object.values(days).map(({ end }) => end));
+  return ends.size === 1 ? fitWords.workUntil(clockText([...ends][0])) : fitWords.overtime(duration(extra));
+}
+
+/** Those hours from now on, on those dates alone. */
+export function workLonger(app, changes) {
+  const dates = Object.keys(changes).sort().map((date) => shortDate(dayFromDate(date))).join(', ');
+  keepDays(app, withDays(openKitchen(app.data), changes).settings.days, kitchenWords.overtimeSet(dates));
 }
 
 export function specialDaysPage(app) {

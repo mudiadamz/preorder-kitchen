@@ -1,18 +1,25 @@
 // Starts the app: the clock, what is kept on the phone, the tabs; and the one way in which orders change.
+import { letGo } from './ahead.js';
 import { asideFor } from './backup.js';
 import { createClock, readAddress } from './clock.js';
+import { dayOf } from './dates.js';
 import { openDesk } from './desk.js';
 import { el, hideToast, toast } from './dom.js';
 import { openWatch } from './effects.js';
 import { exampleKitchen } from './examples.js';
+import { openKitchen } from './kitchen.js';
+import { answerDough, outcomeOf, recount } from './late.js';
 import { createKeeper, keepForOffline, startNewest } from './offline.js';
-import { isComplete, planRecord, stateFor, withoutOrder } from './progress.js';
+import { startOf } from './planner.js';
+import { isComplete, isCrowded, planRecord, stateFor, withoutOrder } from './progress.js';
 import { changeNotice } from './screens/change-notice.js';
 import { fitScreen } from './screens/fit.js';
 import { kitchenScreen } from './screens/kitchen.js';
 import { ordersScreen } from './screens/orders.js';
+import { scheduleScreen } from './screens/schedule.js';
 import { openStore } from './store.js';
-import { change as changeWords, common, orders as orderWords } from './words.js';
+import { isInOrder, tick, untick } from './ticks.js';
+import { change as changeWords, common, orders as orderWords, problems } from './words.js';
 
 const TABS = ['fit', 'orders', 'schedule', 'shopping', 'kitchen'];
 const KITCHEN = ['settings', 'tools', 'menus'];
@@ -45,6 +52,7 @@ async function start() {
   let page = ''; // within a tab: 'menus' of #kitchen/menus
   let planning = false;
   let replanTimer;
+  let lateNews = null; // what came of "belum": it holds as long as the schedule it tells of
 
   const keep = createKeeper(store.kept ? navigator.storage : undefined);
   const showKept = (isKept) => document.querySelector('#notice').replaceChildren(...(isKept ? [] : [el('p', {}, common.notKept)]));
@@ -84,7 +92,8 @@ async function start() {
     write(['orders', 'plan']);
   }
 
-  function replan() {
+  /** then: called when the new schedule is kept. */
+  function replan(then) {
     clearTimeout(replanTimer);
     planning = true;
     desk.ask('replan', { data: { settings: data.settings, tools: data.tools, menus: data.menus }, state: stateFor(data, clock.now()) }, {
@@ -97,6 +106,7 @@ async function start() {
           notice.show(effect);
         } else notice.hide();
         changed();
+        then?.();
       },
       failed() {
         planning = false;
@@ -144,6 +154,45 @@ async function start() {
       if (data.orders.length && !isComplete(data)) replan();
       changed();
     }
+  }
+
+  /** Plans again from what she said (see late.js), and tells what came of it. were: the schedule with the work that was late. */
+  function planFrom({ plan, state }, were, undone) {
+    stopPlanning();
+    const before = { orders: data.orders, plan: data.plan };
+    data.plan = plan; // a tick or a change that comes before the answer starts from what she said
+    planning = true;
+    desk.ask('replan', { data: { settings: data.settings, tools: data.tools, menus: data.menus }, state }, {
+      planned({ plan: { loads }, squeezed, clashes }) {
+        planning = false;
+        keepPlan(loads, squeezed);
+        watch.settle();
+        notice.hide();
+        const after = { orders: data.orders, plan: data.plan };
+        const close = () => { lateNews = null; changed(); };
+        lateNews = {
+          ...outcomeOf({ before: were, undone, orders: data.orders, clashes, squeezed }),
+          plan: data.plan,
+          close,
+          undo() {
+            if (data.orders !== after.orders || data.plan !== after.plan) return close(); // an order changed since: there is no way back
+            Object.assign(data, before);
+            write(['orders', 'plan']);
+            watch.settle();
+            toast(changeWords.isBack);
+            close();
+          },
+        };
+        changed();
+      },
+      failed() {
+        planning = false;
+        data.plan = before.plan;
+        toast(problems.failed);
+        changed();
+      },
+    });
+    changed();
   }
 
   const app = {
@@ -204,7 +253,7 @@ async function start() {
     },
 
     /** The orders from now on. With loads: the schedule that answered for them is the one that is kept. */
-    setOrders(orders, { loads, squeezed } = {}) {
+    setOrders(orders, { loads, squeezed, then } = {}) {
       data.orders = orders;
       if (loads) {
         desk.forget('replan');
@@ -214,16 +263,62 @@ async function start() {
       } else {
         watch.forget();
         write(['orders', 'plan']);
-        replan();
+        replan(then);
       }
       notice.hide(); // it told of the orders as they were
       changed();
     },
 
+    /** The same work at other hours. Gives the way back; when the schedule is another one by then, only the pins go. */
+    moveWork(loads) {
+      const before = data.plan.loads;
+      const own = new Set(loads.filter((load) => load.pinned && !before.includes(load)).map(({ id }) => id));
+      app.setOrders(data.orders, { loads });
+      const after = data.plan;
+      return () => {
+        if (data.plan === after) return app.setOrders(data.orders, { loads: before });
+        data.plan = { ...data.plan, loads: data.plan.loads.map((load) => (own.has(load.id) ? { ...load, pinned: false } : load)) };
+        app.setOrders(data.orders);
+      };
+    },
+
+    /** Work she put into today goes back to where it belongs. When only today has room for it by now, it stays: done(true). */
+    letGoOf(ids, done) {
+      const taken = data.plan.loads.filter(({ id }) => ids.includes(id));
+      const keys = new Set(taken.flatMap((load) => load.for.map(({ key }) => key)));
+      const today = dayOf(clock.now());
+      const madeToday = (loads) => loads.filter((load) => dayOf(startOf(load)) === today).flatMap((load) => load.for).filter(({ key }) => keys.has(key)).reduce((sum, { share }) => sum + share, 0);
+      const others = madeToday(data.plan.loads.filter((load) => !taken.includes(load))); // the same order may have work of its own today
+      data.plan = { ...data.plan, loads: letGo(data.plan.loads, ids) };
+      app.setOrders(data.orders, { then: () => done(madeToday(data.plan.loads) > others + 0.001) });
+    },
+
+    redraw: changed,
+
     /** A remark on an order that changes nothing in the kitchen. */
     note(orders) {
       data.orders = orders;
       write(['orders']);
+      changed();
+    },
+
+    /** Work she did, or did not do after all: `parts` of a row in the schedule. The rest of it stays where it is. */
+    tick(parts, isDone) {
+      const kitchen = openKitchen(data);
+      const now = clock.now();
+      const before = data.plan.loads;
+      const ticked = isDone ? tick(kitchen, before, parts, now, newId()) : untick(before, parts);
+      // Its oven may have moved since: work that is not made after all is then planned from the beginning.
+      const loads = ticked.filter((load) => isDone || before.includes(load) || isInOrder(kitchen, load));
+      data.plan = { ...data.plan, loads };
+      write(['plan']);
+      // A way back from before this tick would lose it.
+      hideToast();
+      notice.hide();
+      const givenAway = !isDone && (loads.length < ticked.length || isCrowded(kitchen, loads, now)); // its hours have other work in them by now
+      if (isComplete(data) && !givenAway) watch.settle();
+      else watch.forget();
+      if (planning || givenAway) replan(); // what is being worked out does not know of it
       changed();
     },
 
@@ -242,6 +337,29 @@ async function start() {
         if (data.orders === after && before.loads) app.setOrders(before.orders, { loads: before.loads });
         else app.setOrders([...data.orders, ...gone]);
       };
+    },
+
+    lateNews: () => (lateNews?.plan === data.plan ? lateNews : null),
+
+    /** She said that all is made that should be. Gives the way back. */
+    tellMade() {
+      const before = data.plan;
+      const after = { ...before, toldAt: clock.now() };
+      const use = (plan) => { data.plan = plan; write(['plan']); changed(); };
+      use(after);
+      return () => data.plan === after && use(before);
+    },
+
+    /** These steps (their ids, see late.js) are not made: they, and all that is still to come, are planned from now on. */
+    recount: (undone) => planFrom(recount(data, clock.now(), undone), data.plan, undone),
+
+    /** Dough that waited too long (see doughToAsk): she uses it all the same, or makes it again. */
+    answerDough: (dough, isUsed) => planFrom(answerDough(data, clock.now(), dough, isUsed), { loads: [dough.load] }, new Set([`${dough.id}/tool`])),
+
+    /** The first screen, asking about this date. */
+    askForDay(day) {
+      screens.fit.useDay(day);
+      location.hash = 'fit';
     },
 
     everything,
@@ -275,6 +393,8 @@ async function start() {
   function openScreens() {
     screens.fit = fitScreen(document.querySelector('#fit-content'), app);
     screens.orders = ordersScreen(document.querySelector('#orders-content'), app);
+    screens.schedule?.leave();
+    screens.schedule = scheduleScreen(document.querySelector('#schedule-content'), app);
     screens.kitchen = kitchenScreen(document.querySelector('#kitchen-content'), app);
   }
   openScreens();

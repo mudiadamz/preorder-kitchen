@@ -6,7 +6,8 @@ const GRID = 5;
 const roundUp = (minutes) => Math.ceil(minutes / GRID - 1e-9) * GRID;
 const lengthOf = (steps) => steps.reduce((sum, [start, end]) => sum + end - start, 0);
 
-/** begun: loads that were fixed before; ready: goods on the shelf; leaveOut: Map of key -> units known to be missing. */
+/** begun: loads that were fixed before, and unfinished ones: of those the steps that were made stay, what follows them
+ * has to keep every rule; ready: goods on the shelf; leaveOut: Map of key -> units known to be missing. */
 export function checkPlan({ data, orders, now, plan, begun = [], ready = [], leaveOut = new Map() }) {
   const problems = new Set();
   const { settings } = data;
@@ -20,6 +21,7 @@ export function checkPlan({ data, orders, now, plan, begun = [], ready = [], lea
   const count = (map, key, by = 1) => map.set(key, (map.get(key) ?? 0) + by);
 
   for (const load of plan.loads) {
+    if (load.unfinished) continue; // its rest has no hour: nothing of it is ready for anybody
     for (const part of load.for) {
       count(made, `${part.key}|${load.menuId}|${part.variantId ?? ''}`, part.units);
       if (load.pack && !begun.includes(load)) packedFrom.set(part.key, Math.min(packedFrom.get(part.key) ?? Infinity, ...load.finish.map(([start]) => start)));
@@ -37,16 +39,21 @@ export function checkPlan({ data, orders, now, plan, begun = [], ready = [], lea
     const toolId = (load.toolId === undefined ? menu.toolId : load.toolId) ?? null; // begun work stays in the tool it is in
     const tool = data.tools.find((one) => one.id === toolId);
     const old = begun.includes(load);
+    const before = begun.find((one) => one.unfinished && one.id !== undefined && one.id === load.id);
     const busy = [...load.prep, ...load.finish, ...(load.tool ? [[load.tool[0], load.tool[0] + settings.swapMinutes]] : [])];
     for (const [start, end] of busy) for (let at = start; at < end; at += GRID) if (at >= now) count(hands, at);
     if (load.tool && tool) {
       if (!tools.has(tool.id)) tools.set(tool.id, new Map());
       for (let at = load.tool[0]; at < load.tool[1]; at += GRID) if (at >= now) count(tools.get(tool.id), at);
     }
-    if (old) continue;
+    if (old || load.unfinished) continue;
 
-    const all = [...load.prep, ...(load.tool ? [load.tool] : []), ...load.finish];
     const long = (minutes) => roundUp(minutes * load.slack);
+    if (before) {
+      for (const problem of restProblems(load, before, { menu, tool, settings, wanted, packedFrom, long, now })) problems.add(problem);
+      continue;
+    }
+    const all = [...load.prep, ...(load.tool ? [load.tool] : []), ...load.finish];
     if (all.some(([start]) => start < now)) problems.add('starts in the past');
     if ([...load.prep, ...load.finish].some((step) => !isOpen(settings, step, true))) problems.add('outside working hours');
     if (load.tool && !isOpen(settings, load.tool, false)) problems.add('tool on while closed');
@@ -103,6 +110,42 @@ export function checkPlan({ data, orders, now, plan, begun = [], ready = [], lea
     for (const load of begun) if (load.pack && load.finish.some(([start]) => start >= now) && lacksParts(load, plan, wanted, leaveOut)) problems.add('part after its package');
   }
   return [...problems];
+}
+
+/** What is wrong with the rest of a load that was made in part. Its dough is as old as it is, without room to spare. */
+function restProblems(load, before, { menu, tool, settings, wanted, packedFrom, long, now }) {
+  const problems = [];
+  const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
+  const finish = load.finish.slice(before.finish.length);
+  if (!same(load.prep, before.prep) || (before.tool && !same(load.tool, before.tool)) || !same(load.finish.slice(0, before.finish.length), before.finish)) problems.push('made work moved');
+  const newTool = before.tool ? [] : load.tool ? [load.tool] : [];
+  const rest = [...newTool, ...finish];
+  if (rest.some(([start]) => start < now)) problems.push('starts in the past');
+  if (finish.some((step) => !isOpen(settings, step, true))) problems.push('outside working hours');
+  if (finish.some(([start, end]) => end - start > 60)) problems.push('a piece longer than an hour');
+  if (finish.some(([start], index) => index && start < finish[index - 1][1])) problems.push('steps out of order');
+  const prepared = load.prep.at(-1)?.[1];
+  if (Boolean(load.tool) !== Boolean(tool)) problems.push('wrong tool');
+  for (const [start, end] of newTool) {
+    if (!isOpen(settings, [start, end], false)) problems.push('tool on while closed');
+    if (end - start !== settings.swapMinutes + long(menu.bake)) problems.push('wrong length');
+    if (load.trays > tool.trays) problems.push('tool too full');
+    if (prepared + menu.chill > start) problems.push('steps out of order');
+    if (Math.max(prepared + roundUp(menu.chill), before.usedAt ?? -Infinity) + menu.doughWait < start) problems.push('dough too old');
+  }
+  const ready = load.tool ? load.tool[1] : prepared === undefined ? -Infinity : prepared + menu.chill;
+  if (finish.length && !load.pack && ready + long(menu.cool) > finish[0][0]) problems.push('packed before it is cool');
+  const finishMinutes = (parts) => parts.reduce((sum, { variantId, units }) => sum + units * (menu.variants?.find((one) => one.id === variantId)?.finishPerUnit ?? menu.finishPerUnit), 0);
+  const left = finishMinutes(load.for) - finishMinutes((before.sittings ?? []).flatMap((sitting) => sitting.for));
+  if (lengthOf(finish) !== long(left)) problems.push('wrong length');
+  for (const part of load.for) {
+    const target = wanted.find((one) => one.key === part.key);
+    if (!target) continue; // an order that let go of something it had begun
+    if (rest.some(([, end]) => end > target.due)) problems.push('late');
+    if (target.inPackage && rest.some(([, end]) => end > (packedFrom.get(target.inPackage) ?? Infinity))) problems.push('part after its package');
+    if (rest.some(([start]) => dayOf(start) < target.day - menu.earliestDaysBefore)) problems.push('made too early');
+  }
+  return problems;
 }
 
 /** Decorating that takes days: whole units a day, and exactly the units of the load. */

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { clockText, dayFromDate, shortDate } from '../src/dates.js';
 import { exampleMenus } from '../src/examples.js';
 import { readList } from '../src/reading-list.js';
-import { MON8 } from './helpers.js';
+import { MON8, workMs } from './helpers.js';
 
 const menus = exampleMenus();
 const read = (text, more) => readList(text, { menus, now: MON8, usualMinute: 960, ...more });
@@ -688,10 +688,10 @@ test('list: a flavour or a strange word behind the name, under the title of one 
 });
 
 test('list: a long paste that is no order does not hold up the phone', () => {
-  const from = performance.now();
+  const from = workMs();
   assert.equal(read('rina dewi '.repeat(2000)).orders.length, 0);
   assert.equal(read(`1. nastar 2${' '.repeat(10000)}x1`).orders.length, 1);
-  assert.ok(performance.now() - from < 10000); // it was 54 seconds
+  assert.ok(workMs() - from < 10000); // it was 54 seconds
 });
 
 test('list: an amount under the title of a menu, and then other food', () => {

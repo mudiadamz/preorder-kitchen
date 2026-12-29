@@ -39,3 +39,9 @@ export function order(what, pickup, more = {}) {
 export function problemsOf(where, orders, plan, now, more = {}) {
   return checkPlan({ data: where.data, orders, now, plan, ...more });
 }
+
+/** Milliseconds of work this process has done: unlike the clock on the wall it stands still while the computer is busy elsewhere. */
+export function workMs() {
+  const { user, system } = process.cpuUsage();
+  return (user + system) / 1000;
+}

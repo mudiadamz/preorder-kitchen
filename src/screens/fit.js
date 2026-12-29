@@ -4,7 +4,7 @@ import { byMenu, chosen, groupText, nextChoice, rowsFor, totalUnits, variantLabe
 import { clockText, dateOfDay, dayAndClock, dayFromDate, dayOf, duration, minuteOf, shortDate } from '../dates.js';
 import { button, dateOptions, el, newId, numberLine, openSheet, timeSelect, toast } from '../dom.js';
 import { biggerQuestion, exampleQuestion } from '../examples.js';
-import { openKitchen, withDays } from '../kitchen.js';
+import { openKitchen } from '../kitchen.js';
 import { goodsText, partsText } from '../packages.js';
 import { stateFor } from '../progress.js';
 import { specialSummary } from '../special-days.js';
@@ -15,11 +15,12 @@ import { isEven, weekText } from '../week.js';
 import { choices as choiceWords, common, fit as words, kitchen as kitchenWords, packages as packageWords, problems, specialDays as dayWords } from '../words.js';
 import { problemText, promise, reasonText, sideNotes } from './answer-lines.js';
 import { labelOf } from './labels.js';
+import { lateBox } from './late.js';
 import { menuForm } from './menu-form.js';
 import { numbersSheet } from './numbers.js';
 import { orderForm } from './order-form.js';
 import { orderSheet } from './orders.js';
-import { keepDays } from './special-days.js';
+import { longerText, workLonger } from './special-days.js';
 import { kitchenText } from './tools.js';
 
 const WAIT = 250; // ms after a change
@@ -65,6 +66,7 @@ export function fitScreen(root, app) {
   const unitsProblem = el('p', { class: 'problem', id: 'units-problem', hidden: true });
   const dateProblem = el('p', { class: 'problem', id: 'date-problem', hidden: true });
 
+  const lateLine = el('div'); // work that should be ready: the answer below counts on it
   const todayLine = el('p', { class: 'today', hidden: true });
   const box = el('section', { class: 'answer', 'aria-live': 'polite', 'aria-atomic': 'true' });
   const below = el('div', { class: 'below' });
@@ -73,6 +75,7 @@ export function fitScreen(root, app) {
   const kitchenBox = el('section', { class: 'numbers' });
 
   root.replaceChildren(
+    lateLine,
     todayLine,
     el('div', { class: 'question' },
       menuSelect,
@@ -86,7 +89,7 @@ export function fitScreen(root, app) {
   drawKitchen();
 
   let drawnOn = dayOf(clock.now());
-  return { refresh };
+  return { refresh, useDay };
 
   function refresh() {
     const today = dayOf(clock.now());
@@ -96,6 +99,7 @@ export function fitScreen(root, app) {
       drawPickup();
     }
     drawToday();
+    lateLine.replaceChildren(...[lateBox(app)].filter(Boolean));
     if (drawnMenus !== data.menus || drawnSettings !== data.settings || drawnTools !== data.tools) {
       drawnMenus = data.menus;
       drawnSettings = data.settings;
@@ -304,10 +308,7 @@ export function fitScreen(root, app) {
         const day = dayFromDate(one.pickDate);
         return [words.later(`${totalUnits(question.rows)} ${menu().unit}`, shortDate(day)), () => useDay(day)];
       },
-      hours: () => {
-        const ends = new Set(Object.values(one.days).map(({ end }) => end));
-        return [ends.size === 1 ? words.workUntil(clockText([...ends][0])) : words.overtime(duration(one.extra)), () => useHours(one.days)];
-      },
+      hours: () => [longerText(one), () => workLonger(app, one.days)],
     };
     const [text, use] = parts[one.kind]();
     return el('button', { type: 'button', class: 'offer', onclick: use }, el('span', {}, text), el('span', { class: `say ${one.say}` }, words.say[one.say]));
@@ -317,14 +318,6 @@ export function fitScreen(root, app) {
     question.day = day;
     drawPickup();
     ask(true);
-  }
-
-  function useHours(changes) {
-    keepDays(app, withDays(openKitchen(data), changes).settings.days, kitchenWords.overtimeSet(datesText(Object.keys(changes))));
-  }
-
-  function datesText(dates) { // a function: a const down here, after the return, would never get its value
-    return dates.sort().map((date) => shortDate(dayFromDate(date))).join(', ');
   }
 
   function drawBelow() {

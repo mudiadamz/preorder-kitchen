@@ -3,6 +3,7 @@ import { backupIsDue, backupOf, comparison, countsOf, fileNameOf, readBackup } f
 import { clockText, dateOfDay, dayOf, minuteOf, shortDate } from '../dates.js';
 import { button, el, openSheet, toast } from '../dom.js';
 import { backup as words, common } from '../words.js';
+import { saveFile } from './save-file.js';
 
 const LARGEST = 30_000_000; // letters; ten years of orders stay far below it
 
@@ -23,9 +24,7 @@ const textOf = async (app, now) => JSON.stringify(backupOf(await app.everything(
 async function saveBackup(app) {
   const now = app.clock.now();
   try {
-    const link = URL.createObjectURL(new Blob([await textOf(app, now)], { type: 'application/json' }));
-    el('a', { href: link, download: fileNameOf(now) }).click();
-    setTimeout(() => URL.revokeObjectURL(link), 60000);
+    saveFile(await textOf(app, now), fileNameOf(now), 'application/json');
   } catch {
     return toast(words.notMade);
   }

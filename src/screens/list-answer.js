@@ -36,7 +36,7 @@ export function listAnswer(app, { onanswer, onfirst }) {
 
   function askNow() {
     const kitchen = { settings: data.settings, tools: data.tools, menus: data.menus };
-    desk.ask('list', { data: kitchen, state: stateFor(data, clock.now(), list.map(({ id }) => id)), orders: structuredClone(list) }, {
+    desk.ask('list', { data: kitchen, state: stateFor(data, clock.now(), list), orders: structuredClone(list) }, {
       answer(result) {
         found = result;
         draw();

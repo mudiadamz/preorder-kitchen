@@ -189,6 +189,93 @@ export const rows = {
   goesOn: { prep: (name) => `Lanjut siapin ${name}`, make: (name) => `Lanjut bikin ${name}`, finish: (name) => `Lanjut kemas ${name}`, pack: (name) => `Lanjut rakit ${name}` },
 };
 
+/** "Nyicil bikin": work of a later day that is made today. */
+export const ahead = {
+  empty: 'Hari ini kosong.',
+  someRoom: 'Hari ini masih ada jam kosong.',
+  offer: (makes, date) => `Nyicil bikin ${makes} buat ${date}?`,
+  ends: (time) => `Selesai ${time}.`,
+  unpaid: (names) => `Termasuk ${names} yang belum DP.`,
+  add: 'Masukin ke hari ini',
+  added: (makes) => `${makes} masuk ke hari ini.`,
+  inToday: (makes, date) => `Nyicil bikin ${makes} buat ${date}.`,
+  takeOut: 'Keluarin',
+  takenOut: 'Udah dikeluarin dari hari ini.',
+  noOtherPlace: 'Hari lain udah penuh, jadi tetap dibikin hari ini.',
+  mark: 'nyicil bikin',
+  listed: (names) => [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' dan '),
+};
+
+export const schedule = {
+  daysLabel: 'Pilih hari',
+  today: (date) => `Hari ini, ${date}`,
+  special: 'beda',
+  closed: 'libur',
+  starts: (time) => `mulai ${time}`,
+  bakes: (count, tool) => `${count} kali ${numbers.times[tool] ?? 'pakai alat'}`,
+  now: 'sekarang',
+  pickups: 'Diambil',
+  delivered: 'diantar',
+  nothingToday: 'Hari ini nggak ada yang dibikin.',
+  nothingOn: (date) => `${date} nggak ada yang dibikin.`,
+  next: (when) => `Berikutnya mulai ${when}.`,
+  empty: 'Belum ada jadwal. Catat order dulu, nanti ketahuan bikin apa dan mulai jam berapa.',
+  nothingAhead: 'Nggak ada yang perlu dibikin sekarang. Kalau ada order baru, jadwalnya muncul di sini.',
+  toOrders: 'Buka Order',
+  planning: 'Lagi nyusun jadwalnya...',
+  startNow: 'Mulai sekarang',
+  startedNow: (time) => `Kerjaan hari ini dimajuin, mulai jam ${time}.`,
+  startedBack: 'Jadwalnya balik kayak tadi.',
+  send: 'Kirim WA',
+  sendTitle: (date) => `Jadwal ${date}`,
+  toCalendar: 'Taruh di kalender HP',
+  calendarHint: 'Isinya jam mulai tiap hari bikin. Kalau jadwalnya berubah, taruh lagi.',
+  calendarName: 'jadwal-bikin',
+  calendarSaved: (name) => `${name} udah disimpan. Buka filenya buat masukin ke kalender.`,
+  calendarFailed: 'Filenya belum bisa dibuat. Coba lagi.',
+  noStarts: 'Udah nggak ada jam mulai yang bisa ditaruh.',
+  /** "Mulai siapin 2 loyang Nastar" */
+  eventTitle: (row) => `Mulai ${row[0].toLowerCase()}${row.slice(1)}`,
+};
+
+const listed = (names) => [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' dan ');
+
+/** Steps that should be made by now. */
+export const late = {
+  /** tool: the kind of tool, '' when it was thrown out, null when it is made by hand */
+  step: (kind, tool) => ({ prep: tool === null ? 'bikin' : 'siapin', tool: numbers.times[tool] ?? 'masak', finish: 'kemas', pack: 'rakit' })[kind],
+  group: (steps, units, trays, name) => `${listed(steps)} ${units ? `${units} ${name}` : `${trays} loyang ${name}`}`,
+  shouldBe: (what) => `Harusnya udah beres: ${what}.`,
+  yes: 'Udah',
+  notYet: 'Belum, hitung ulang',
+  open: 'Ada yang belum beres?',
+  told: 'Sip, jadwalnya tetap.',
+  title: 'Mana yang belum beres?',
+  hint: 'Lepas centangnya kalau belum. Yang tetap dicentang nggak dijadwalin lagi.',
+  goesOn: 'lagi jalan',
+  doughStays: (name) => `Adonan ${name} yang udah jadi tetap dipakai.`,
+  doughIsOld: (name) => `Adonan ${name} udah kelamaan nunggu. Habis ini ditanya: masih dipakai atau bikin lagi.`,
+  /** from: when it was ready, said when more dough of that menu waits */
+  doughWaited: (name, from, waited, limit) => `Adonan ${name} ${from ? `yang jadi jam ${from}` : 'ini'} udah nunggu ${waited}, lebih lama dari ${limit} yang kamu isi.`,
+  doughCounted: 'Sebelum dijawab, dihitung bikin lagi.',
+  useDough: 'Masih dipakai',
+  makeAgain: 'Bikin lagi',
+  recount: 'Hitung ulang dari sekarang',
+  lost: (who) => `Nggak keburu: ${who}.`,
+  tight: (names) => `${names} tetap keburu, tapi mepet.`,
+  choices: 'Lihat pilihan',
+  choicesOf: (name) => `Pilihan ${name}`,
+  tell: (buyer) => (buyer ? `Kabarin ${buyer}` : 'Kabarin pembelinya'),
+  lostTitle: (name) => `${name} nggak keburu`,
+  sameDay: (time, date) => `Diambil ${time}, tetap ${date}`,
+  askFirst: 'Tanya pembelinya dulu, baru ketuk yang dipilih.',
+  changeMyself: 'Ubah ordernya',
+  stillFits: 'Ternyata masih keburu',
+  useSchedule: 'Pakai jadwal ini',
+  scheduleUsed: (name) => `Order ${name} masuk jadwal lagi.`,
+  inTime: 'Masih keburu. Jadwalnya udah dihitung ulang dari sekarang.',
+};
+
 export const orders = {
   add: '+ Order',
   empty: 'Belum ada order. Cek dulu muat nggak, atau catat yang udah masuk.',
@@ -202,7 +289,7 @@ export const orders = {
   /** "Nastar 22 toples"; "Hampers isi 2: 3 paket", or the two numbers would run together; "Kue ulang tahun 2" */
   recap: (name, units, unit = '') => `${name}${/\d$/.test(name) ? ':' : ''} ${units}${unit && !name.toLowerCase().startsWith(`${unit.toLowerCase()} `) ? ` ${unit}` : ''}`,
   unsure: (what) => `Belum pasti: ${what}`,
-  views: { list: 'Daftar', items: 'Per item' },
+  views: { list: 'Daftar', items: 'Per item', calendar: 'Kalender' },
   viewsLabel: 'Tampilan',
   shareRecap: 'Salin atau kirim',
   recapTitle: (date) => `Rekap ${date}`,
@@ -245,6 +332,30 @@ export const orders = {
   removed: (name) => `Order ${name} dihapus.`,
   fromBackup: 'Punya file cadangan? Pulihkan di sini',
   clashWhy: 'Belum kebagian jadwal. Ganti jumlah atau tanggalnya, atau tambah jam kerjamu.',
+};
+
+export const orderCalendar = {
+  earlier: 'Bulan sebelumnya',
+  later: 'Bulan berikutnya',
+  pickups: (count) => `${count} diambil`,
+  noPickups: 'Nggak ada yang diambil',
+  kitchen: { easy: 'dapur Longgar', busy: 'dapur Padat', full: 'dapur Penuh', closed: 'dapur Libur' },
+  fullness: { easy: 'Longgar', busy: 'Padat', full: 'Penuh', closed: 'Libur' },
+  countMeans: 'order diambil',
+  means: 'Longgar sampai Penuh itu tenaga atau alat yang udah kepakai di tanggal itu.',
+  check: 'Cek order buat tanggal ini',
+};
+
+/** Under a date of the calendar. */
+export const room = {
+  fits: (date, amounts) => `Masih muat buat ${date}${amounts.length > 1 ? ', salah satu' : ''}: ${amounts.join(', atau ')}`,
+  lookingOn: 'Ngitung menu lainnya...',
+  pickup: (time) => `Buat diambil jam ${time}. Jam lain bisa beda.`,
+  maybeMore: (names) => `${names} mungkin masih muat lebih, ngitungnya berhenti di situ.`,
+  full: (date) => `Udah penuh buat ${date}.`,
+  tooLate: (date) => `Udah nggak keburu bikin buat ${date}.`,
+  past: (time) => `Jam ambil yang biasa, ${time}, udah lewat.`,
+  copy: 'Salin teks',
 };
 
 export const finder = {

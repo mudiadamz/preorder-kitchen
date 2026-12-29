@@ -212,7 +212,7 @@ export function orderForm(app, { id, draft = {}, paid: paidBefore, onsaved, onke
     const order = structuredClone(one);
     if (!box.childElementCount) box.replaceChildren(el('p', { class: 'quiet-text' }, fitWords.loading));
     const kitchen = { settings: data.settings, tools: data.tools, menus: data.menus };
-    const state = stateFor(data, clock.now(), [one.id, ...beside.map((order) => order.id)]);
+    const state = stateFor(data, clock.now(), [order, ...beside]);
     desk.ask('form', { data: kitchen, state: { ...state, orders: [...state.orders, ...beside] }, order }, {
       answer(result) {
         current = { order, result, suggestions: [], complete: false };

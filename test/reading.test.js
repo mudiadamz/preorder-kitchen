@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { momentOf } from '../src/dates.js';
 import { exampleMenus } from '../src/examples.js';
 import { readOrder } from '../src/reading.js';
+import { workMs } from './helpers.js';
 
 const NOW = momentOf('2026-12-28', 480);
 
@@ -222,7 +223,7 @@ test('nothing odd breaks it, and a very long paste stays quick', () => {
     assert.ok(order.items.every(({ units }) => Number.isInteger(units) && units >= 1 && units <= 999), String(text));
   }
   assert.deepEqual(brief('nastar 1,5 loyang'), { items: 'nastar 1 units?', unread: '1,5 loyang' });
-  const started = performance.now();
+  const started = workMs();
   readOrder('kak mau nastar 2 toples sama kastengel 1 jangan terlalu manis, ambil rabu jam 4 sore. '.repeat(120), { menus: exampleMenus(), now: NOW });
-  assert.ok(performance.now() - started < 3000);
+  assert.ok(workMs() - started < 3000);
 });

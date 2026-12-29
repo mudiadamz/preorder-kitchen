@@ -1,7 +1,7 @@
 // The page's side of the planner: asks the worker, or works in the page where module workers do not exist.
 import { createDesk, createPause } from './planner-worker.js';
 
-/** ask(kind, question, on): on = { answer, suggestion, done, soonest, planned, failed }. Only the last question of a kind is heard. */
+/** ask(kind, question, on): on = { answer, suggestion, done, soonest, room, planned, failed }. Only the last question of a kind is heard. */
 export function openDesk() {
   let last = 0;
   const heard = {};

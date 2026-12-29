@@ -82,10 +82,13 @@ function scheduleOf(kitchen, loads) {
   }
   return [...byDay].map(([day, rows]) => el('div', { class: 'day' },
     el('h4', {}, shortDate(day)),
-    el('ul', {}, rows.map((row) => {
-      const start = clockText(minuteOf(row.start));
-      // An oven row never says its end: that hour has room to spare in it, and the cake would burn.
-      const when = row.kind === 'tool' ? start : `${start}-${clockText(minuteOf(row.end - 1) + 1)}`;
-      return el('li', {}, el('span', { class: 'when' }, when), el('span', {}, rowText(kitchen, row)));
-    }))));
+    el('ul', {}, rows.map((row) => rowItem(kitchen, row)))));
 }
+
+/** An oven row never says its end: that hour has room to spare in it, and the cake would burn. */
+export function rowTime(row) {
+  const start = clockText(minuteOf(row.start));
+  return row.kind === 'tool' ? start : `${start}-${clockText(minuteOf(row.end - 1) + 1)}`;
+}
+
+export const rowItem = (kitchen, row) => el('li', {}, el('span', { class: 'when' }, rowTime(row)), el('span', {}, rowText(kitchen, row)));
