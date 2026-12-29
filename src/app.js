@@ -11,7 +11,7 @@ import { openKitchen } from './kitchen.js';
 import { answerDough, outcomeOf, recount } from './late.js';
 import { createKeeper, keepForOffline, startNewest } from './offline.js';
 import { startOf } from './planner.js';
-import { isComplete, isCrowded, planRecord, stateFor, withoutOrder } from './progress.js';
+import { clearedAway, isComplete, isCrowded, planRecord, stateFor } from './progress.js';
 import { changeNotice } from './screens/change-notice.js';
 import { fitScreen } from './screens/fit.js';
 import { kitchenScreen } from './screens/kitchen.js';
@@ -19,6 +19,7 @@ import { ordersScreen } from './screens/orders.js';
 import { scheduleScreen } from './screens/schedule.js';
 import { shoppingScreen } from './screens/shopping.js';
 import { openStore } from './store.js';
+import { bought, notBought, putBack, settle } from './stock.js';
 import { isInOrder, tick, untick } from './ticks.js';
 import { change as changeWords, common, orders as orderWords, problems } from './words.js';
 
@@ -46,6 +47,7 @@ async function start() {
     orders: kept.orders,
     plan: kept.plan,
     ingredients: kept.ingredients,
+    stockMoves: kept.stockMoves,
     shoppingExtras: kept.shoppingExtras,
   };
   const desk = openDesk();
@@ -86,7 +88,18 @@ async function start() {
     });
   }
 
-  const changed = () => screens[shown]?.refresh(page);
+  /** The stock follows the work: every change of the schedule, and the clock. */
+  function settleStock() {
+    const lists = settle(data, clock.now());
+    if (!lists) return;
+    Object.assign(data, lists);
+    write(Object.keys(lists));
+  }
+
+  const changed = () => {
+    settleStock();
+    screens[shown]?.refresh(page);
+  };
 
   /** Orders that lost their room to spare, and the loads that make them all. */
   function keepPlan(loads, squeezed = []) {
@@ -146,8 +159,8 @@ async function start() {
     stopPlanning();
     try {
       await store.write({ ...stores, beforeRestore });
-      const { settings, tools, menus, orders, plan, ingredients, shoppingExtras } = structuredClone(stores);
-      Object.assign(data, { settings, tools, menus, orders, plan, ingredients, shoppingExtras });
+      const { settings, tools, menus, orders, plan, ingredients, stockMoves, shoppingExtras } = structuredClone(stores);
+      Object.assign(data, { settings, tools, menus, orders, plan, ingredients, stockMoves, shoppingExtras });
       kept.settings = settings;
       watch.settle();
       notice.hide();
@@ -247,9 +260,25 @@ async function start() {
       };
     },
 
-    /** Lists that no schedule hangs on, from now on: ingredients, shoppingExtras. Gives the way back. */
+    settleStock,
+
+    /** Items and goods of the shopping list go into the stock. Gives the way back. */
+    bought(list) {
+      settleStock();
+      return app.keep(bought(data, clock.now(), list, newId));
+    },
+    /** Gives the way back, for this ingredient alone: she may have ticked others since. */
+    notBought(id) {
+      const before = { ingredients: data.ingredients, stockMoves: data.stockMoves };
+      const { ingredientId } = data.stockMoves.find((move) => move.id === id);
+      app.keep(notBought(data, id));
+      return () => app.keep(putBack(data, before, ingredientId));
+    },
+
+    /** Lists that no schedule hangs on, from now on: ingredients, stockMoves, shoppingExtras. Gives the way back. */
     keep(changes) {
-      const names = Object.keys(changes);
+      // The stock goes back together with what moved it: what was used in the meantime is taken off again.
+      const names = [...new Set([...Object.keys(changes), ...('ingredients' in changes ? ['stockMoves'] : [])])];
       const before = Object.fromEntries(names.map((name) => [name, data[name]]));
       const use = (lists) => {
         Object.assign(data, lists);
@@ -345,7 +374,7 @@ async function start() {
     removeOrders(ids) {
       const gone = data.orders.filter((order) => ids.includes(order.id));
       const before = { orders: data.orders, loads: data.plan?.loads };
-      for (const id of ids) data.plan = withoutOrder(data.plan, id);
+      data.plan = clearedAway(data.plan, gone, clock.now());
       const after = data.orders.filter((order) => !ids.includes(order.id));
       app.setOrders(after);
       return () => {

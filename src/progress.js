@@ -1,6 +1,6 @@
 // The schedule that is kept beside the orders: what has begun stays where it is, what is still to come may be kept as
 // it was, and what no schedule has room for is a clash. Pure: the moment "now" is always given.
-import { DAY, dayOf } from './dates.js';
+import { DAY, dayOf, momentOf } from './dates.js';
 import { openKitchen } from './kitchen.js';
 import { isUntouched, pinsThatHold, stillAsked } from './pins.js';
 import { GRID, activeOrders, doughUntil, needsOf, startOf, stepsOf, toolIdOf, usesKitchen } from './planner.js';
@@ -151,6 +151,12 @@ export const withOldDough = (kept, more) => [...kept.filter(({ id }) => !more.so
 export function withoutOrder(plan, orderId) {
   if (!plan) return plan;
   return { ...plan, loads: plan.loads.filter((load) => load.for.some((part) => part.orderId !== orderId)) };
+}
+
+/** Orders cleared away. Of one that is over the work did happen: it stays, and what it used stays used. Nothing was baked for an example. */
+export function clearedAway(plan, orders, now) {
+  const isOver = ({ isExample, status, pickDate, pickMinute }) => !isExample && (status === 'done' || momentOf(pickDate, pickMinute) <= now);
+  return orders.filter((order) => !isOver(order)).reduce((kept, { id }) => withoutOrder(kept, id), plan);
 }
 
 // ---------------------------------------------------------------- is the schedule still the one for these numbers?

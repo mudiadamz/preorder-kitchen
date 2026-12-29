@@ -1,8 +1,10 @@
 // S5: a day of work to follow in the kitchen, and what is picked up that day.
 import { clockText, dayAndClock, dayOf, minuteOf, shortDate } from '../dates.js';
-import { button, el, toast } from '../dom.js';
+import { button, el, openSheet, toast } from '../dom.js';
 import { openKitchen } from '../kitchen.js';
 import { clashingOrders } from '../progress.js';
+import { numberText, quantityText } from '../quantities.js';
+import { doughsOn } from '../shopping.js';
 import { startNow } from '../start-now.js';
 import { rowState, scheduleDays } from '../tasks.js';
 import { ahead as aheadWords, common, fit as fitWords, orders as orderWords, schedule as words } from '../words.js';
@@ -101,6 +103,7 @@ export function scheduleScreen(root, app) {
       (one.isToday || app.lateNews()) && lateBox(app, { withLink: one.isToday }),
       el('div', { class: 'day-head' }, el('h2', {}, shortDate(one.day)), dayLink(app, one.day)),
       el('p', { class: one.rows.length ? 'day-title' : '' }, one.rows.length ? dayTitle(kitchen, one) : emptyText(one, now)),
+      doughLine(one, now),
       one.rows.length > 0 && el('div', { class: 'day' }, el('ul', {}, one.rows.map((row, place) => rowToTick(kitchen, row, rowState(row, now), place)))),
       canStart(one, now) && el('div', { class: 'actions' }, button(words.startNow, pullForward)),
       ...(one.isToday ? aheadBoxes(app, { isEmpty: !one.rows.length }) : []),
@@ -108,6 +111,17 @@ export function scheduleScreen(root, app) {
         el('ul', { class: 'orders' }, one.pickups.map((order) => pickup(order, clashes.has(order.id))))),
       ...(app.isPlanning() ? [] : shareLines(app, one, days, now)), // hours that may change in a moment are not sent
     ].filter(Boolean);
+  }
+
+  /** "Adonan hari ini: Nastar 1 adonan", and behind it what to weigh. */
+  function doughLine(one, now) {
+    const doughs = doughsOn(data, now, one.day);
+    if (!doughs.length) return null;
+    const said = ({ menu, batches }) => (batches ? words.dough(menu.name, numberText(batches)) : words.leftOverDough(menu.name));
+    const lineOf = ({ ingredient, qty, each }, batches) => el('li', {}, `${ingredient.name} ${quantityText(qty, ingredient.base)}`,
+      batches !== 1 && el('span', { class: 'quiet-text' }, ` (${words.eachDough(quantityText(each, ingredient.base))})`));
+    return button((one.isToday ? words.doughsToday : words.doughs)(doughs.map(said).join(', ')), () => openSheet(words.toWeigh(shortDate(one.day)), el('div', {},
+      doughs.map((dough) => [el('h3', {}, said(dough)), dough.batches > 0 && el('ul', {}, dough.lines.map((line) => lineOf(line, dough.batches)))])), common.close), 'link');
   }
 
   /** The whole row can be tapped: hands in the kitchen are not clean. */

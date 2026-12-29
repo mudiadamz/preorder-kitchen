@@ -74,6 +74,7 @@ export const fit = {
   soonestIs: (what, date, time) => [`${what} paling cepat `, date, `, diambil ${time}.`],
   soonestNone: 'Dalam 14 hari belum ada yang muat.',
   useDate: 'Pakai tanggal ini',
+  buyFirst: (when, names) => `Belanja dulu sebelum ${when || 'mulai'}: ${names.length > 4 ? `${names.slice(0, 3).join(', ')}, dan ${names.length - 3} lagi` : names.join(', ')}.`,
 
   stillPossible: 'Yang masih bisa:',
   looking: 'Nyari yang masih bisa...',
@@ -222,6 +223,12 @@ export const schedule = {
   nothingAhead: 'Nggak ada yang perlu dibikin sekarang. Kalau ada order baru, jadwalnya muncul di sini.',
   toOrders: 'Buka Order',
   planning: 'Lagi nyusun jadwalnya...',
+  doughsToday: (list) => `Adonan hari ini: ${list}`,
+  doughs: (list) => `Adonannya: ${list}`,
+  dough: (name, count) => `${name} ${count} adonan`,
+  leftOverDough: (name) => `${name} pakai sisa adonan`,
+  toWeigh: (date) => `Yang ditimbang, ${date}`,
+  eachDough: (amount) => `${amount} tiap adonan`,
   startNow: 'Mulai sekarang',
   startedNow: (time) => `Kerjaan hari ini dimajuin, mulai jam ${time}.`,
   startedBack: 'Jadwalnya balik kayak tadi.',
@@ -721,7 +728,8 @@ export const ingredients = {
   packHint: { g: 'Boleh ditulis 1 kg.', ml: 'Boleh ditulis 1 liter.', piece: 'Bisa beli satuan? Isi 1.' },
   price: { g: 'Harga 1 bungkus', ml: 'Harga 1 botol', piece: 'Harga sekali beli' },
   stock: 'Yang masih ada',
-  stockHint: 'Dikurangin dari belanjaan.',
+  stockHint: 'Berkurang sendiri tiap adonan mulai dibikin.',
+  spoons: 'Sendok beratnya beda tiap bahan. Timbang dulu, lalu tulis gramnya.',
   cannotRead: { g: 'Tulis kayak 500 atau 1 kg', ml: 'Tulis kayak 500 atau 1 liter', piece: 'Isi angkanya aja, misalnya 12' },
   packIs: { g: (pack) => `isi ${pack}`, ml: (pack) => `isi ${pack}`, piece: (pack) => (pack === '1' ? 'beli satuan' : `isi ${pack}`) },
   noPack: 'isi bungkusnya belum ada',
@@ -736,6 +744,8 @@ export const recipe = {
   summary: (count) => `Resep (${count} bahan)`,
   why: 'Resep dipakai buat belanja. Muat nggak-nya tetap jalan tanpa ini.',
   makes: '1 adonan jadi',
+  makesSize: (name) => `Hitung pakai ukuran ${name}.`,
+  usualSize: 'yang biasa',
   ingredient: 'Bahan',
   amount: (name) => `${name}, buat 1 kali`,
   choose: 'Pilih bahan',
@@ -752,7 +762,23 @@ export const recipe = {
   problems: { ingredient: 'Pilih dulu bahannya, atau hapus', amount: 'Isi dulu jumlahnya, atau hapus' },
 };
 
+export const stock = {
+  none: 'habis',
+  history: 'Keluar masuk',
+  bought: (name, amount) => `beli ${name} ${amount}`,
+  used: (menu, name, amount) => `${menu} pakai ${name} ${amount}`,
+  counted: (name, amount) => `${name} dihitung ulang, ada ${amount}`,
+  takenOut: (name) => `${name} keluar lagi dari stok.`,
+};
+
 export const shopping = {
+  views: { list: 'Belanja', stock: 'Stok bahan' },
+  viewsLabel: 'Pilih tampilan',
+  allBought: 'Udah dibeli semua',
+  allIn: 'Semua masuk stok.',
+  boughtToday: 'Udah dibeli hari ini',
+  priceOf: (name) => `Harga ${name}`,
+  addPrice: 'Isi harga',
   until: 'Belanja buat bikin sampai',
   packs: (count, pack) => `${count} bungkus (${pack})`,
   times: (count, pack) => `${count} x ${pack}`,

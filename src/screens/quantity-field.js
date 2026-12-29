@@ -1,6 +1,6 @@
 // A field for an amount of an ingredient: "500", "0,5 kg" and "1 kg" are all fine.
 import { el, newId } from '../dom.js';
-import { numberText, readQuantity } from '../quantities.js';
+import { isSpoons, numberText, readQuantity } from '../quantities.js';
 import { ingredients as words } from '../words.js';
 
 /**
@@ -16,7 +16,7 @@ export function quantityField({ value, base, label, low = 0.01, onvalue }) {
     const isEmpty = !input.value.trim();
     const amount = readQuantity(input.value, base);
     const wrong = !isEmpty && (amount === null || amount < low);
-    problem.textContent = wrong ? words.cannotRead[base] : '';
+    problem.textContent = !wrong ? '' : base === 'g' && isSpoons(input.value) ? words.spoons : words.cannotRead[base];
     problem.hidden = !wrong;
     input.toggleAttribute('aria-invalid', wrong);
     onvalue(isEmpty ? undefined : wrong ? null : amount);

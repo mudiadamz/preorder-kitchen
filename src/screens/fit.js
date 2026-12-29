@@ -7,6 +7,7 @@ import { biggerQuestion, exampleQuestion } from '../examples.js';
 import { openKitchen } from '../kitchen.js';
 import { goodsText, partsText } from '../packages.js';
 import { stateFor } from '../progress.js';
+import { toBuyFirst } from '../shopping.js';
 import { specialSummary } from '../special-days.js';
 import { todayOf } from '../tasks.js';
 import { replyFor, soonestReply, whatsappLink } from '../texts.js';
@@ -325,7 +326,10 @@ export function fitScreen(root, app) {
     const example = menu().isExample;
     const reply = () => replyFor({ say: result.say, what: amount(), pickDate: order.pickDate, pickMinute: order.pickMinute, suggestions, amountOf: amount });
     const ready = !box.hasAttribute('aria-busy') && (result.say !== 'no' || complete);
+    const now = clock.now();
+    const first = result.say !== 'no' && toBuyFirst(data, now, order, result.plan.loads);
     below.replaceChildren(...[
+      first && el('p', { class: 'buy-first' }, words.buyFirst(first.before > now ? dayAndClock(first.before, now) : '', first.names)),
       (example || data.settings.isExample) && el('p', { class: 'example-line' },
         example ? words.exampleMenu(menu().name) : words.exampleKitchen, ' ', button(words.change, () => goToNumbers(example), 'link')),
       el('div', { class: 'actions' },

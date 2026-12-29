@@ -37,6 +37,8 @@ export function readBackup(text, steps = STEPS) {
   const stores = upToDate(file, steps);
   if (!isRecord(stores) || !isSound(stores)) return { problem: 'broken' };
   const { settings, plan } = stores;
+  // Moves that cannot be read are no reason to refuse her orders either: then her stock is counted from the file on.
+  if (!stores.stockMoves.every(isMove)) Object.assign(stores, { stockMoves: [], ingredients: stores.ingredients.map(({ countedAt, seenAt, ...one }) => one) });
   // The schedule can be made again from the orders: a damaged one is no reason to refuse them.
   return { stores: { ...Object.fromEntries(LISTS.map((name) => [name, stores[name]])), settings, plan: isPlan(plan) ? plan : undefined } };
 }
@@ -104,7 +106,13 @@ function isSound(stores) {
 /** Records with an id each. The same id twice would leave one of them out without a word. */
 const isList = (list) => isListOf(list, (record) => isRecord(record) && isText(record.id)) && new Set(list.map((record) => record.id)).size === list.length;
 
-const isIngredient = (one) => isText(one.name) && BASES.includes(one.base) && all(one, ['packPrice', 'stock'], isAmount) && maybe(one.packSize, (size) => isAmount(size) && size > 0);
+const isIngredient = (one) => isText(one.name) && BASES.includes(one.base) && all(one, ['packPrice', 'stock'], isAmount) && maybe(one.packSize, (size) => isAmount(size) && size > 0) && maybe(one.countedAt, isWhole) && maybe(one.seenAt, isWhole);
+const isMoveStep = (step) => isRecord(step) && all(step, ['at', 'from', 'size', 'asked', 'taken'], isAmount) && maybe(step.by, isAmount) && step.size > 0;
+const isMove = (move) => isWhole(move.at) && isText(move.ingredientId) && Number.isFinite(move.qty) && ({
+  buy: () => maybe(move.packs, isAmount) && maybe(move.packSize, isAmount),
+  fix: () => isAmount(move.left),
+  make: () => isText(move.refId) && isText(move.menuId) && isListOf(move.steps, isMoveStep) && maybe(move.back, (back) => isListOf(back, isMoveStep)) && move.steps.length + (move.back?.length ?? 0) > 0,
+})[move.cause]?.() === true;
 const isLines = (list) => isListOf(list, (line) => isRecord(line) && isText(line.ingredientId) && isAmount(line.qty));
 const isRecipe = (recipe) => isRecord(recipe) && isWhole(recipe.makes, 1) && isLines(recipe.items);
 

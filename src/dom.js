@@ -103,6 +103,8 @@ export function hideToast() {
   document.querySelector('#toast').hidden = true;
 }
 
+export const UNDO_TIME = 8000; // ms
+
 /** One message at a time, for 8 seconds, with something to tap when it can be undone. */
 export function toast(text, action) {
   const box = document.querySelector('#toast');
@@ -110,5 +112,5 @@ export function toast(text, action) {
   const hide = () => { box.hidden = true; };
   box.replaceChildren(el('span', {}, text), ...(action ? [button(action.label, () => { hide(); action.run(); })] : []));
   box.hidden = false;
-  closing = setTimeout(hide, action ? 8000 : 3000);
+  closing = setTimeout(hide, action ? UNDO_TIME : 3000);
 }

@@ -109,8 +109,14 @@ export function recipeLines({ app, menu, unitName, ontouch, isOpen = false }) {
 
   const makes = el('div');
   let makesDrawn = '';
+  /** The size that a dough is counted in, when there are several. */
+  function sizeName() {
+    const sizes = choicesOf(menu);
+    if (!sizes.some(({ factor }) => (factor ?? 1) !== 1)) return '';
+    return tidyName(sizes.find(({ factor }) => (factor ?? 1) === 1)?.name ?? '') || words.usualSize;
+  }
   function drawMakes() {
-    makes.replaceChildren(numberLine({ label: words.makes, unit: unitName(), high: 500, value: menu.recipe.makes, onvalue(value) {
+    makes.replaceChildren(numberLine({ label: words.makes, hint: sizeName() && words.makesSize(sizeName()), unit: unitName(), high: 500, value: menu.recipe.makes, onvalue(value) {
       makesIsRight = value !== null;
       if (makesIsRight) menu.recipe.makes = value;
       touched();
@@ -131,8 +137,8 @@ export function recipeLines({ app, menu, unitName, ontouch, isOpen = false }) {
 
   /** Her unit and the names of her choices stand in the words here. */
   function update() {
-    if (makesDrawn !== unitName()) {
-      makesDrawn = unitName();
+    if (makesDrawn !== `${unitName()}/${sizeName()}`) {
+      makesDrawn = `${unitName()}/${sizeName()}`;
       if (makesIsRight) drawMakes();
       packingTitle.textContent = words.packing(unitName());
     }

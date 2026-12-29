@@ -4,6 +4,7 @@ import { tidyName, withKept } from '../menus.js';
 import { rupiah } from '../money.js';
 import { BASES, packText, quantityText } from '../quantities.js';
 import { ingredientNameProblem, menusWith, newIngredient } from '../recipes.js';
+import { counted } from '../stock.js';
 import { common, ingredients as words, menus as menuWords, orderForm, tools as toolWords } from '../words.js';
 import { quantityLine } from './quantity-field.js';
 
@@ -20,6 +21,7 @@ export function ingredientEditor(app, ingredient, { draft, onkept } = {}) {
   const one = { ...ingredient, ...draft };
   const broken = new Set();
   let touched = Boolean(draft);
+  let isCounted = isNew || (draft !== undefined && draft.stock !== ingredient.stock); // else the stock may go down while this is open
   let closed = false; // on purpose: saved or deleted
   const set = (field, value) => {
     one[field] = value;
@@ -48,7 +50,7 @@ export function ingredientEditor(app, ingredient, { draft, onkept } = {}) {
     numbers.replaceChildren(
       quantityLine({ label: words.pack[one.base], hint: words.packHint[one.base], base: one.base, value: one.packSize, onvalue: use('packSize', null) }),
       moneyLine({ label: words.price[one.base], value: one.packPrice, onvalue: use('packPrice', 0) }),
-      quantityLine({ label: words.stock, hint: words.stockHint, base: one.base, value: one.stock || null, low: 0, onvalue: use('stock', 0) }));
+      quantityLine({ label: words.stock, hint: words.stockHint, base: one.base, value: one.stock || null, low: 0, onvalue: (value) => { isCounted = true; use('stock', 0)(value); } }));
   }
 
   const wrong = el('p', { class: 'problem', role: 'alert', hidden: true }, menuWords.checkNumbers);
@@ -59,9 +61,12 @@ export function ingredientEditor(app, ingredient, { draft, onkept } = {}) {
     wrong.hidden = !broken.size;
     if (nameWrong) return name.focus();
     if (broken.size) return form.querySelector('[aria-invalid]')?.focus();
-    const kept = { ...one, name: tidyName(one.name) };
+    const now = app.clock.now();
+    const before = data.ingredients.find(({ id }) => id === ingredient.id);
+    const kept = { ...one, name: tidyName(one.name), stock: before?.stock ?? 0, countedAt: before?.countedAt ?? now };
     leave();
-    const undo = app.keep({ ingredients: withKept(data.ingredients, kept) });
+    const lists = { ingredients: withKept(data.ingredients, kept), stockMoves: data.stockMoves };
+    const undo = app.keep(isCounted && one.stock !== kept.stock ? counted(lists, now, kept.id, one.stock, app.newId) : lists);
     // In the middle of a recipe there is no way back: its line would lose what it names.
     toast(menuWords.saved(kept.name), onkept ? undefined : { label: common.undo, run: undo });
     onkept?.(kept);

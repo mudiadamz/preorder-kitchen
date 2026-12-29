@@ -18,7 +18,7 @@ export function filled(name, now) {
   if (name !== 'case-a') return null;
   const twelve = { id: 'item', menuId: 'nastar', menuName: 'Nastar', units: 12, price: 75000, note: '' };
   return withOrders([newOrder({ id: 'case-a', no: 1, buyer: 'Rina', items: [twelve], pickDate: '2026-12-30', pickMinute: 960, slack: SAFE, createdAt: CASE_A })], CASE_A, {
-    ingredients: caseIngredients(),
+    ingredients: caseIngredients().map((one) => ({ ...one, countedAt: CASE_A })),
     menus: exampleKitchen().menus.map((menu) => (menu.id === 'nastar' ? { ...menu, ...nastarRecipe() } : menu)),
   });
 }

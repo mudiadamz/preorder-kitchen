@@ -32,5 +32,6 @@ export function migratePhone({ stores, aside }, from, steps = STEPS) {
  */
 export const printOf = ({ settings, tools, menus, orders, ingredients = [], shoppingExtras = [] }) => digest([
   { ...settings, lastBackupAt: undefined }, tools, menus, orders.map((order) => ({ ...order, slack: undefined, askedPickedUp: undefined })),
-  ...(ingredients.length || shoppingExtras.length ? [ingredients, shoppingExtras] : []), // left out when empty: prints were made before there were any
+  // Left out when empty: prints were made before there were any. The stock goes down by itself.
+  ...(ingredients.length || shoppingExtras.length ? [ingredients.map(({ stock, countedAt, seenAt, ...one }) => one), shoppingExtras] : []),
 ]);
