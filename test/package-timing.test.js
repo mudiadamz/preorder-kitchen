@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advising } from '../src/advice.js';
 import { answer, rearrange } from '../src/answer.js';
-import { dueBeforePacking, earliestFor, packedIn } from '../src/package-timing.js';
+import { contentsReady, dueBeforePacking, earliestFor, packedIn } from '../src/package-timing.js';
+import { unitOf } from '../src/kitchen.js';
+import { stillAsked } from '../src/pins.js';
 import { SAFE, makePlan, startOf } from '../src/planner.js';
 import { MON8, WED16, at, dateAt, kitchen, order, problemsOf, said } from './helpers.js';
 
@@ -141,6 +143,56 @@ test('what the begun boxes lack is due before them, the rest before the new ones
   assert.deepEqual(split.map(({ units, share, due }) => [units, share, due]), [[4, 2, 50], [2, 1, 500]]);
   const loose = { key: 'o/j', units: 1, due: 900 };
   assert.deepEqual(dueBeforePacking([loose], new Map(), new Map()), [loose]);
+});
+
+// Two hampers whose jars are begun and are closed by Wednesday 14.20, and other hampers whose jars stand on the shelf.
+function begunJars(others, pickup) {
+  const where = kitchen({ settings: { people: 1 } });
+  const jars = (menuId, part, from) => ({
+    id: menuId, menuId, toolId: 'oven', bake: where.menu(menuId).bake, pack: false, trays: 2, units: 2, work: 10, slack: 1, dueAt: at(2, 13), openAt: at(-5, 0),
+    for: [{ key: `sari/i0/${part.id}`, orderId: 'sari', share: 2 * unitOf(where.menu(menuId)).trays, units: 2 }],
+    prep: [[at(1, 9), at(1, 10)]], tool: [at(1, 10), at(1, 11)], finish: [[from, from + 10]],
+  });
+  const parts = where.menu('hampers').parts;
+  const begun = parts.map((part, index) => jars(part.menuId, part, at(2, 14, 10 * index)));
+  const ready = parts.map((part) => ({ id: part.id, menuId: part.menuId, units: others, madeOn: dateAt(0) }));
+  const orders = [order([['hampers', others]], pickup, { id: 'other' }), order([['hampers', 2]], pickup, { id: 'sari' })];
+  return { where, begun, ready, orders, now: at(2, 8), done: Math.max(...begun.map(readyAt)) };
+}
+
+test('hampers wait for jars that were begun before, also when other hampers want the same hours', () => {
+  const { where, begun, ready, orders, now, done } = begunJars(10, WED16);
+  const plan = makePlan(where, orders, now, { begun, ready });
+  const sari = packs(plan).find((load) => load.for[0].orderId === 'sari');
+  assert.deepEqual(plan.failed, []);
+  assert.ok(startOf(sari) >= done, `${said(startOf(sari))}, and the jars are ready ${said(done)}`);
+  assert.deepEqual(problemsOf(where, orders, plan, now, { begun, ready }), []);
+  const early = { ...plan, loads: plan.loads.map((load) => (load === sari ? { ...load, finish: [[at(2, 10), at(2, 10, 20)]] } : load)) };
+  assert.deepEqual(problemsOf(where, orders, early, now, { begun, ready }), ['part after its package']);
+});
+
+test('hampers with no time left after their begun jars do not fit', () => {
+  const { where, begun, ready, orders, now } = begunJars(1, at(2, 15, 25)); // due 14.25, the jars are closed at 14.20
+  const state = { orders, now, begun, ready };
+  assert.deepEqual(rearrange(where, state).clashes, ['sari']);
+  assert.equal(answer(where, { ...state, orders: [orders[0]] }, orders[1]).say, 'no');
+});
+
+test('kept or pinned hours to put hampers together go when begun jars are ready later than that', () => {
+  const { where, begun, ready, orders, now, done } = begunJars(1, WED16);
+  const pack = { ...packs(makePlan(where, orders, now, { begun, ready })).find((load) => load.for[0].orderId === 'sari'), id: 'pack', finish: [[at(2, 10), at(2, 10, 20)]] };
+  assert.deepEqual(stillAsked(where, [pack], orders, now, begun), []);
+  const later = { ...pack, finish: [[done, done + 20]] };
+  assert.deepEqual(stillAsked(where, [later], orders, now, begun), [later]);
+});
+
+test('only as many begun jars as the hampers ask for are waited for', () => {
+  const load = (units, end) => ({ menuId: 'nastar', for: [{ key: 'o/i/n', units }], prep: [], tool: null, finish: [[end - 10, end]] });
+  const menu = { id: 'box', kind: 'package', parts: [{ id: 'n', menuId: 'nastar', units: 2 }] };
+  const when = (units, begun) => contentsReady(() => menu, [{ id: 'o', items: [{ id: 'i', menuId: 'box', units }] }], begun).get('o/i');
+  const begun = [load(2, 900), load(2, 500)];
+  assert.deepEqual([when(1, begun), when(2, begun), when(3, begun)], [500, 900, 900]);
+  assert.equal(when(2, [load(2, 500), { ...load(2, 900), unfinished: true }]), 500);
 });
 
 test('any moment of the work, any later wish: whatever is promised keeps every rule', () => {

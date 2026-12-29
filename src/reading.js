@@ -14,7 +14,7 @@ const p = say.patterns;
  * Gives {
  *   buyer, phone, pickDate ('' when not said), pickMinute, hasTime (an hour was said), delivery, address,
  *   items: [{ menuId, menuName, variantId?, variantName?, units, price, doubts: ['menu', 'units', 'variant'] }],
- *   unknown: [{ name, units }]   food that is not in her menu,
+ *   unknown: [{ name, units, maybe? }]   food that is not in her menu; maybe: the id of the one menu that begins with that word,
  *   unread: ['yang kemarin']     in the words of the chat,
  *   doubts: ['buyer', 'date', 'time'],
  * }
@@ -33,7 +33,7 @@ export function readOrder(text, { menus, now, usualMinute = 960, buyer = '', pic
   const nodes = findNodes(tokens, known);
   const items = findItems(nodes, tokens);
   settleMoney(tokens, items);
-  const unknown = findUnknown(tokens);
+  const unknown = findUnknown(tokens).map((one) => ({ ...one, ...menuBeginningWith(one.name, known) }));
   const name = buyer ? { name: buyer, doubt: false } : findBuyer(tokens);
   if (buyer) forgetName(tokens, hideHouses(buyer, menus));
 
@@ -247,6 +247,14 @@ function misspelled(token, known) {
   return new Set(near.map(({ menu }) => menu.id)).size === 1 ? near[0].menu : null;
 }
 
+/** "lapis" with Lapis legit in the menu: { maybe: its id }, for her to confirm. Nothing when several menus begin like that. */
+function menuBeginningWith(name, known) {
+  const said = keysOf(name);
+  if (said.length !== 1) return {};
+  const ids = new Set(known.names.filter(({ keys, menu, variant }) => !variant && keys.length > 1 && keys.join() === keysOf(menu.name).join() && sameWord(said[0], keys[0])).map(({ menu }) => menu.id));
+  return ids.size === 1 ? { maybe: [...ids][0] } : {};
+}
+
 function distance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, index) => index);
   let above = row;
@@ -439,7 +447,7 @@ function findItems(nodes, tokens) {
       const total = amounts.length === variants.length + 1 ? amounts[0] : null;
       const own = total ? amounts.slice(1) : amounts;
       if (own.length === variants.length || !amounts.length || !menusHere.length) {
-        const parent = !menusHere.length && items.filter((item) => item.menu === subject && !item.variant).at(-1);
+        const parent = !menusHere.length && items.filter((item) => item.menu === subject && !item.variant && !(item.closesAt < variants[0].first)).at(-1);
         // "brownies 2, keju": both of them; but "brownies 4, keju, almond, polos" is a mix
         const goesOn = all[place + 1]?.some(({ type }) => type === 'variant') && !all[place + 1].some(({ type }) => type === 'menu');
         if (parent && !parent.isSplit && variants.length === 1 && !amounts.length && !goesOn) {
@@ -467,6 +475,19 @@ function findItems(nodes, tokens) {
       const parent = add(subject, null, amounts[0], menusHere[0].first);
       const child = add(subject, choiceOf(variants[0], subject), amounts[1], variants[0].first);
       Object.assign(parent, { isSplit: true, left: parent.units - child.units });
+      use(menusHere[0], variants[0], ...amounts);
+      last = subject;
+      merge(items, start, { sums, sets, swapAt });
+      continue;
+    }
+
+    // "brownies 3 (2 keju, 1 almond)": the number before the bracket is all of them, what is inside are its parts
+    if (menusHere.length === 1 && variants.length === 1 && amounts.length === 2 && !amounts[0].doubt && menusHere[0].last < amounts[0].first && amounts[1].last < variants[0].first
+      && tokens.slice(amounts[0].last + 1, amounts[1].first).some(({ key }) => key === '(')) {
+      const closing = tokens.findIndex(({ key }, index) => index > amounts[1].last && key === ')');
+      const parent = add(subject, null, amounts[0], menusHere[0].first);
+      const child = add(subject, choiceOf(variants[0], subject), amounts[1], variants[0].first);
+      Object.assign(parent, { isSplit: true, left: parent.units - child.units, closesAt: closing < 0 ? Infinity : closing });
       use(menusHere[0], variants[0], ...amounts);
       last = subject;
       merge(items, start, { sums, sets, swapAt });

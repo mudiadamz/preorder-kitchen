@@ -22,6 +22,36 @@ export function packedIn(loads) {
 }
 
 /**
+ * key of a package in an order -> when the begun loads have made what they make for it. More than it asks for is not
+ * waited for. What is unfinished has no end yet: its rest is planned before the package.
+ */
+export function contentsReady(menuOf, orders, begun) {
+  const ready = new Map();
+  for (const order of orders) {
+    for (const item of order.items) {
+      const menu = menuOf(item.menuId);
+      if (!isPackage(menu)) continue;
+      const key = `${order.id}/${item.id}`;
+      for (const part of menu.parts) {
+        const isPart = (one) => one.key === `${key}/${part.id}` && (one.variantId ?? null) === (part.variantId ?? null);
+        const made = begun.filter((load) => load.menuId === part.menuId && !load.unfinished)
+          .flatMap((load) => load.for.filter(isPart).map(({ units }) => ({ units, end: endOf(load) })))
+          .sort((a, b) => a.end - b.end);
+        let left = part.units * item.units;
+        for (const { units, end } of made) {
+          if (left <= 0) break;
+          left -= units;
+          ready.set(key, Math.max(ready.get(key) ?? -Infinity, end));
+        }
+      }
+    }
+  }
+  return ready;
+}
+
+const endOf = (load) => Math.max(...[...load.prep, ...(load.tool ? [load.tool] : []), ...load.finish].map(([, end]) => end));
+
+/**
  * Each need with the moment it has to be ready. What goes into a package is due before the first one is put together.
  * begun: packages with a fixed time. They ask only for what they still lack; what belongs to the rest of the order
  * (more boxes were asked for later) waits for the rest of the packing.

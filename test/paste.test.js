@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { rearrange } from '../src/answer.js';
 import { exampleKitchen } from '../src/examples.js';
 import { openKitchen } from '../src/kitchen.js';
-import { apart, changedOrder, corrected, draftsFrom, missingIn, ordersFrom, replacing, reviewed, totalOf, twinOf, withMenu, withOrders } from '../src/paste.js';
+import { apart, changedOrder, corrected, draftsFrom, missingIn, notMeant, ordersFrom, replacing, reviewed, totalOf, twinOf, withMenu, withOrders } from '../src/paste.js';
 import { answerList } from '../src/fit-list.js';
 import { startOf } from '../src/planner.js';
 import { planRecord, stateFor } from '../src/progress.js';
@@ -151,6 +151,23 @@ test('food that is not in the menu: added on every card that asks for it, or wri
   assert.deepEqual(after.map((draft) => draft.unknown), [[], []]);
   assert.equal(kept([after[0]])[0].note, 'jangan terlalu manis');
   assert.equal(kept([after[0]])[0].items[1].price, 60000);
+});
+
+test('food that looks like one menu is not taken before she says so', () => {
+  const lapis = { id: 'lapis', name: 'Lapis legit', price: 90000, variants: [] };
+  const unknown = (units) => [{ name: 'lapis', units, maybe: 'lapis' }];
+  const drafts = draftsOf(reading('Rina', { nastar: 2 }, { unknown: unknown(2) }), reading('Dewi', {}, { unknown: unknown(1) }));
+  assert.deepEqual(kept([drafts[0]])[0].items.map(({ menuId }) => menuId), ['nastar']);
+  assert.equal(kept([drafts[0]])[0].note, 'Belum ada di menu: lapis 2');
+  const itemsOf = (list) => list.map(({ order }) => order.items.map(({ menuId, units }) => [menuId, units]));
+  assert.deepEqual(itemsOf(withMenu(drafts, 'lapis', lapis, newId)), [[['nastar', 2], ['lapis', 2]], [['lapis', 1]]]);
+  const refused = notMeant(drafts, 'lapis');
+  assert.deepEqual(refused.map((draft) => draft.unknown), [[{ name: 'lapis', units: 2 }], [{ name: 'lapis', units: 1 }]]);
+  assert.deepEqual(itemsOf(refused), [[['nastar', 2]], []]);
+
+  const sized = { ...lapis, variants: [{ id: 'small', name: 'Kecil' }, { id: 'big', name: 'Besar' }] };
+  const [draft] = withMenu(drafts, 'lapis', sized, newId);
+  assert.deepEqual(draft.doubts.items[draft.order.items[1].id], ['variant'], 'which size is still asked');
 });
 
 test('doubts stand beside the order, are not kept with it, and go once the card was corrected', () => {

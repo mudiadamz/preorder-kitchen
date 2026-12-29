@@ -2,7 +2,7 @@
 // Written as generators that stop between two schedules, so that the worker can drop a question that is out of date.
 import { DAY, dayFromDate, dayOf } from './dates.js';
 import { longestDay, neverClosed, unitOf } from './kitchen.js';
-import { GRID, HORIZON_DAYS, SAFE, activeOrders, fillingOf, makePlan, pickupOf, shuffledWay, startOf, stepsOf, toolIdOf } from './planner.js';
+import { GRID, HORIZON_DAYS, SAFE, activeOrders, fillingOf, loadsOf, makePlan, needsOf, pickupOf, shuffledWay, sizesOf, startOf, stepsOf, toolIdOf } from './planner.js';
 
 export const SHUFFLES = 12; // of 264 refused orders in made-up weeks, 12 more tries found a place for 20
 export const MOST_UNITS = 999;
@@ -78,7 +78,7 @@ export function* answering(kitchen, state, fresh) {
   const clashes = ordersIn(before.failed);
   const options = { begun, ready, leaveOut };
   const left = unmade(fresh, begun);
-  const numbers = { ...figuresOf(kitchen, left, now, before), oneLoad: oneLoadMinutes(kitchen, fresh) };
+  const numbers = { ...figuresOf(kitchen, left, now, before), roomy: roomyMinutes(kitchen, fresh, begun), oneLoad: oneLoadMinutes(kitchen, fresh) };
   const result = (say, plan, more) => ({
     say, plan, numbers, clashes, leaveOut, squeezed: [],
     startsAt: firstStart(plan, now, fresh.id), kitchenStartsAt: firstStart(plan, now), startedAt: firstStart(before, now), ...more,
@@ -216,6 +216,20 @@ export function needMinutes(kitchen, order) {
     });
   }
   return need;
+}
+
+/** What an order asks for with room to spare, each step rounded as in the schedule. Counted as if it were alone: a baking
+ * that it shares holds the work of another order too. */
+export function roomyMinutes(kitchen, order, begun = []) {
+  const { swapMinutes } = kitchen.settings;
+  const swap = Math.ceil(swapMinutes / GRID);
+  const roomy = { hands: 0, tools: new Map() };
+  for (const load of loadsOf(kitchen, needsOf(kitchen, [{ ...order, slack: SAFE }], { begun }).needs)) {
+    const size = sizesOf(load, { kitchen, swap });
+    roomy.hands += ((load.pack ? 0 : size.prep) + size.finish) * GRID + (load.toolId ? swapMinutes : 0);
+    if (load.toolId) roomy.tools.set(load.toolId, (roomy.tools.get(load.toolId) ?? 0) + size.tool * GRID);
+  }
+  return roomy;
 }
 
 /** Minutes free from now until `due`; what the given loads hold is taken off. */

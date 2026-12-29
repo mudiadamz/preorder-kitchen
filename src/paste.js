@@ -5,6 +5,7 @@ import { newOrder, nextNumber, paidOf, paymentsFor, phoneForLink } from './order
 import { SAFE } from './planner.js';
 import { recapByMenu } from './recap.js';
 import { withChoice } from './choices.js';
+import { choicesOf } from './variants.js';
 import { paste as words } from './words.js';
 
 /** The rest of what can be wrong ("the step is longer than your day") may be saved, as in the form. */
@@ -12,7 +13,7 @@ const BLOCKS = ['amount', 'tooMany', 'tooManyLoads', 'far', 'date', 'past'];
 
 /**
  * readings: as readOrder gives them. One without any food is no order: its words come back in `unread`.
- * A draft: { order, source: the words it came from, paid, doubts: { buyer, date, time, items: { [itemId]: [] } }, unknown: [{ name, units }], readNote, choice }
+ * A draft: { order, source: the words it came from, paid, doubts: { buyer, date, time, items: { [itemId]: [] } }, unknown: [{ name, units, maybe }], readNote, choice }
  * choice: null, 'add' (it is there already, but add it), 'replace' (it takes the place of the order whose id it has) or 'skip'.
  */
 export function draftsFrom(readings, newId) {
@@ -196,19 +197,25 @@ export function unchosen(drafts) {
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** The menu was made just now: what was asked under `name`, on any card, is an item of it. */
+/** What was asked under `name`, on any card, is an item of this menu: it was made just now, or she said that it is meant. */
 export function withMenu(drafts, name, menu, newId) {
   return drafts.map((draft) => {
     const asked = draft.unknown.filter((one) => sameName(one.name, name));
     if (!asked.length) return draft;
     const units = asked.reduce((sum, one) => sum + one.units, 0);
+    const id = newId();
     return {
       ...draft,
+      ...(choicesOf(menu).length && { doubts: { ...draft.doubts, items: { ...draft.doubts.items, [id]: ['variant'] } } }),
       unknown: draft.unknown.filter((one) => !asked.includes(one)),
-      order: { ...draft.order, items: [...draft.order.items, { id: newId(), menuId: menu.id, menuName: menu.name, units, price: menu.price ?? 0, note: '' }] },
+      order: { ...draft.order, items: [...draft.order.items, { id, menuId: menu.id, menuName: menu.name, units, price: menu.price ?? 0, note: '' }] },
     };
   });
 }
+
+/** `name` is not the menu it looks like, on any card: it is asked as any food that is not in her menu. */
+export const notMeant = (drafts, name) =>
+  drafts.map((draft) => ({ ...draft, unknown: draft.unknown.map((one) => (sameName(one.name, name) ? { name: one.name, units: one.units } : one)) }));
 
 /** A card after she went through it in the form: nothing about it is unsure any more. */
 export function corrected(draft, order, paid) {

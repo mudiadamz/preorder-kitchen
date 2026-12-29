@@ -107,7 +107,8 @@ export function checkPlan({ data, orders, now, plan, begun = [], ready = [], lea
       const units = made.get(`${one.key}|${one.menuId}|${one.variantId ?? ''}`) ?? 0;
       if (units !== one.units - (leaveOut.get(one.key)?.units ?? 0)) problems.add('wrong count');
     }
-    for (const load of begun) if (load.pack && load.finish.some(([start]) => start >= now) && lacksParts(load, plan, wanted, leaveOut)) problems.add('part after its package');
+    const packing = new Set([...begun, ...plan.loads].filter((load) => load.pack && !load.unfinished));
+    for (const load of packing) if (load.finish.some(([start]) => start >= now) && lacksParts(load, plan, wanted, leaveOut)) problems.add('part after its package');
   }
   return [...problems];
 }
@@ -165,7 +166,7 @@ function isByUnit(load, menu, long) {
   });
 }
 
-/** Packing with a fixed time that is still to come: what goes into it is on the table by then. */
+/** Packing that is still to come, fixed or new: what goes into it is on the table by then, also what had begun before. */
 function lacksParts(load, plan, wanted, leaveOut) {
   const at = Math.min(...load.finish.map(([start]) => start));
   return load.for.some(({ key }) => {

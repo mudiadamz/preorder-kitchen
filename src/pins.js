@@ -1,5 +1,6 @@
 // Work with a fixed hour that has not begun yet. Begun work is a fact; a pin is only a wish: it holds as long as somebody
 // still asks for that work and she can still do it at that hour. Pure: the moment "now" is always given.
+import { contentsReady } from './package-timing.js';
 import { activeOrders, needsOf, openBench, sizesOf, startOf, stepsOf, toolIdOf } from './planner.js';
 
 const TINY = 1e-6;
@@ -14,7 +15,9 @@ const lengthOf = (steps) => steps.reduce((sum, [start, end]) => sum + end - star
  * already. isUsable(need, left) can refuse a part; left: Map of key -> what is still asked for.
  */
 export function stillAsked(kitchen, loads, orders, now, begun, isUsable = () => true) {
-  const left = new Map(needsOf(kitchen, activeOrders(orders, now), { begun }).needs.map((need) => [need.key, { ...need }]));
+  const active = activeOrders(orders, now);
+  const contents = contentsReady(kitchen.menu, active, begun);
+  const left = new Map(needsOf(kitchen, active, { begun }).needs.map((need) => [need.key, { ...need }]));
   const suits = (load) => {
     const end = Math.max(...stepsOf(load).map(([, until]) => until));
     const first = Math.min(...[...(load.tool ? [load.tool] : load.prep), ...load.finish].map(([start]) => start));
@@ -22,6 +25,7 @@ export function stillAsked(kitchen, loads, orders, now, begun, isUsable = () => 
       const need = left.get(part.key);
       return need && need.menuId === load.menuId && (need.variantId ?? null) === (part.variantId ?? null)
         && part.units <= need.units && part.share <= need.share + TINY && end <= need.due && first >= need.open
+        && !(load.pack && first < contents.get(part.key)) // what was begun for a package is ready later
         && isUsable(need, left);
     });
   };

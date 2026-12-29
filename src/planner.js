@@ -2,7 +2,7 @@
 // Pure: the moment "now" is always given. plan-checker.js proves what comes out, without knowing this file.
 import { DAY, dayOf, momentOf } from './dates.js';
 import { longestDay, unitOf } from './kitchen.js';
-import { dueBeforePacking, earliestFor, packedIn } from './package-timing.js';
+import { contentsReady, dueBeforePacking, earliestFor, packedIn } from './package-timing.js';
 import { isPackage } from './packages.js';
 
 export const GRID = 5; // minutes
@@ -626,6 +626,9 @@ export function makePlan(kitchen, orders, now, { begun = [], ready, leaveOut, qu
   const packing = loadsOf(kitchen, needs.filter((need) => need.pack));
   const making = needs.filter((need) => !need.pack);
   const packedBefore = packedIn(begun);
+  const contents = contentsReady(kitchen.menu, orders, begun);
+  // A package waits for what was begun for it. Only while it is placed: the hours of that work may still change.
+  const waiting = (load) => (load.pack ? { ...load, openAt: Math.max(load.openAt, ...load.for.map(({ key }) => contents.get(key) ?? -Infinity)) } : load);
   const whole = begun.filter((load) => !load.unfinished || load.stuck);
   const inPart = begun.filter((load) => load.unfinished && !load.stuck);
 
@@ -636,11 +639,13 @@ export function makePlan(kitchen, orders, now, { begun = [], ready, leaveOut, qu
     const placed = [];
     const failed = [];
     const placeAll = (loads) => {
-      for (const load of way.sort(loads)) {
+      const known = new Map(loads.map((load) => [waiting(load), load]));
+      for (const opened of way.sort([...known.keys()])) {
+        const load = known.get(opened);
         if (quick && failed.length) return;
         const isEarly = way.place === placeEarly || load.usedAt !== undefined; // old dough does not get older than it has to
         const place = !load.unfinished ? way.place : isEarly ? restEarly : restLate;
-        const steps = place(load, bench);
+        const steps = place(opened, bench);
         if (!steps) {
           failed.push(load);
           continue;

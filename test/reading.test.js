@@ -227,3 +227,43 @@ test('nothing odd breaks it, and a very long paste stays quick', () => {
   readOrder('kak mau nastar 2 toples sama kastengel 1 jangan terlalu manis, ambil rabu jam 4 sore. '.repeat(120), { menus: exampleMenus(), now: NOW });
   assert.ok(workMs() - started < 3000);
 });
+
+test('a menu of two words said by its first is asked about, when only one menu begins like that', () => {
+  const menus = [...exampleMenus(), ...['Lapis legit', 'Sus kering', 'Kue ulang tahun', 'Roti sobek', 'Roti tawar'].map((name, index) => ({ ...exampleMenus()[0], id: `two-${index}`, name, shortNames: [] }))];
+  const asked = (text, more = menus) => {
+    const { items, unknown, unread } = readOrder(text, { menus: more, now: NOW });
+    return [items.length, unknown.map(({ name, units, maybe }) => [name, units, maybe]), unread];
+  };
+  assert.deepEqual(asked('lapis 2 rabu'), [0, [['lapis', 2, 'two-0']], []]);
+  assert.deepEqual(asked('2 toples sus'), [0, [['sus', 2, 'two-1']], []]);
+  assert.deepEqual(asked('roti 2'), [0, [['roti', 2, undefined]], []], 'two menus begin with it');
+  assert.deepEqual(asked('lapis surabaya 2'), [0, [['lapis surabaya', 2, undefined]], []], 'another cake');
+  assert.deepEqual(asked('lapis legit 2'), [1, [], []]);
+  assert.deepEqual(asked('lapis 2', menus.map((menu) => ({ ...menu, hidden: menu.name === 'Lapis legit' }))), [0, [['lapis', 2, undefined]], []], 'not sold any more');
+  // What was no order stays none
+  for (const text of ['kue 2', 'kuenya enak', 'lapis', 'mau tanya sus dong', 'lapis 2 orang']) {
+    const before = readOrder(text, { menus: exampleMenus(), now: NOW });
+    const { items, unknown, unread, buyer } = readOrder(text, { menus, now: NOW });
+    assert.deepEqual([items, unknown, unread, buyer], [before.items, before.unknown, before.unread, before.buyer], text);
+  }
+});
+
+test('an amount before a bracket is all of what is in it; parts that do not add up to it are marked', () => {
+  const menus = menusWithVariants();
+  const cases = {
+    'brownies 3 (2 keju, 1 almond)': 'brownies/cheese 2, brownies/almond 1',
+    'brownies 3 loyang (2 loyang keju dan 1 loyang almond)': 'brownies/cheese 2, brownies/almond 1',
+    'brownies 6 (3 keju, 2 almond, 1 polos), kastengel 2': 'brownies/cheese 3, brownies/almond 2, brownies/plain 1, kastengel 2',
+    'nastar 3 (2 250gr, 1 500gr)': 'nastar/small 2, nastar/big 1',
+    'brownies 2 (1 keju, 1 almond), 1 polos': 'brownies/cheese 1, brownies/almond 1, brownies/plain 1',
+    'brownies 4 (2 keju, 1 almond)': 'brownies 1 variant?, brownies/cheese 2, brownies/almond 1',
+    'brownies 4 (2 keju, 1 almond), 1 polos': 'brownies 1 variant?, brownies/cheese 2, brownies/almond 1, brownies/plain 1',
+    'brownies 2 (2 keju, 1 almond)': 'brownies/cheese 2 units?, brownies/almond 1 units?',
+    // as before
+    'brownies 3 (2 keju 1 almond)': 'brownies/cheese 2, brownies/almond 1',
+    'brownies 3 (keju 2, almond 1)': 'brownies/cheese 2, brownies/almond 1',
+    'brownies 3 (keju)': 'brownies/cheese 3',
+    'brownies 2 keju (1 almond)': 'brownies/cheese 2, brownies/almond 1',
+  };
+  for (const [text, items] of Object.entries(cases)) assert.equal(brief(text, { menus }).items, items, text);
+});

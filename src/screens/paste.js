@@ -3,7 +3,7 @@ import { dateOfDay, clockText, dayFromDate, dayOf, minuteOf, shortDate } from '.
 import { button, dateOptions, el, newId, openSheet, toast } from '../dom.js';
 import { toKeep } from '../fit-list.js';
 import { openKitchen } from '../kitchen.js';
-import { apart, corrected, draftsFrom, ordersFrom, replacing, reviewed, totalOf, unchosen, withMenu, withOrders, withVariant } from '../paste.js';
+import { apart, corrected, draftsFrom, notMeant, ordersFrom, replacing, reviewed, totalOf, unchosen, withMenu, withOrders, withVariant } from '../paste.js';
 import { readList } from '../reading-list.js';
 import { nameWith, recapInline, variantLabelOf } from '../choices.js';
 import { choicesOf } from '../variants.js';
@@ -254,11 +254,18 @@ export function pasteSheet(app, kept = {}) {
 
   function unknownFood(draft, one) {
     const name = capital(one.name);
-    const add = () => menuForm(app, (menuId) => {
-      drafts = withMenu(drafts, one.name, data.menus.find((menu) => menu.id === menuId), app.newId);
+    const settle = (next) => {
+      drafts = next;
       edited = true;
       draw();
-    }, { called: name });
+    };
+    const take = (menuId) => settle(withMenu(drafts, one.name, menuOf(menuId), app.newId));
+    const maybe = one.maybe && menuOf(one.maybe);
+    if (maybe) {
+      return el('div', { class: 'ask' }, el('p', {}, words.maybe(`${name} (${one.units})`, maybe.name)),
+        el('div', { class: 'actions' }, button(words.isMeant, () => take(maybe.id)), button(words.isNotMeant, () => settle(notMeant(drafts, one.name)))));
+    }
+    const add = () => menuForm(app, take, { called: name });
     return el('div', { class: 'ask' }, el('p', {}, words.unknown(`${name} (${one.units})`)),
       el('div', { class: 'actions' }, button(words.addMenu, add), button(words.drop, () => change(draft, { ...draft, unknown: draft.unknown.filter((other) => other !== one) }))));
   }
