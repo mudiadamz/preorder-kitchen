@@ -17,6 +17,7 @@ import { fitScreen } from './screens/fit.js';
 import { kitchenScreen } from './screens/kitchen.js';
 import { ordersScreen } from './screens/orders.js';
 import { scheduleScreen } from './screens/schedule.js';
+import { shoppingScreen } from './screens/shopping.js';
 import { openStore } from './store.js';
 import { isInOrder, tick, untick } from './ticks.js';
 import { change as changeWords, common, orders as orderWords, problems } from './words.js';
@@ -44,6 +45,8 @@ async function start() {
     ...(kept.settings ? { settings: kept.settings, tools: kept.tools, menus: kept.menus } : exampleKitchen()),
     orders: kept.orders,
     plan: kept.plan,
+    ingredients: kept.ingredients,
+    shoppingExtras: kept.shoppingExtras,
   };
   const desk = openDesk();
   const watch = openWatch(data);
@@ -135,8 +138,7 @@ async function start() {
   /** Every store as it is now, also what no screen shows yet. */
   async function everything() {
     await writing;
-    const { settings, tools, menus, orders, plan } = data;
-    return structuredClone({ ...(await store.read()), settings, tools, menus, orders, plan });
+    return structuredClone({ ...(await store.read()), ...data });
   }
 
   /** All data at once, or nothing: when it cannot be written the old data stays, here and on the phone. */
@@ -144,8 +146,8 @@ async function start() {
     stopPlanning();
     try {
       await store.write({ ...stores, beforeRestore });
-      const { settings, tools, menus, orders, plan } = structuredClone(stores);
-      Object.assign(data, { settings, tools, menus, orders, plan });
+      const { settings, tools, menus, orders, plan, ingredients, shoppingExtras } = structuredClone(stores);
+      Object.assign(data, { settings, tools, menus, orders, plan, ingredients, shoppingExtras });
       kept.settings = settings;
       watch.settle();
       notice.hide();
@@ -243,6 +245,19 @@ async function start() {
         write(['orders']);
         use(before);
       };
+    },
+
+    /** Lists that no schedule hangs on, from now on: ingredients, shoppingExtras. Gives the way back. */
+    keep(changes) {
+      const names = Object.keys(changes);
+      const before = Object.fromEntries(names.map((name) => [name, data[name]]));
+      const use = (lists) => {
+        Object.assign(data, lists);
+        write(names);
+        changed();
+      };
+      use(changes);
+      return () => use(before);
     },
 
     /** Kept together with the menu that needs it. */
@@ -395,10 +410,10 @@ async function start() {
     screens.orders = ordersScreen(document.querySelector('#orders-content'), app);
     screens.schedule?.leave();
     screens.schedule = scheduleScreen(document.querySelector('#schedule-content'), app);
+    screens.shopping = shoppingScreen(document.querySelector('#shopping-content'), app);
     screens.kitchen = kitchenScreen(document.querySelector('#kitchen-content'), app);
   }
   openScreens();
-  for (const tab of TABS.filter((name) => !screens[name])) document.querySelector(`#${tab}-content`).replaceChildren(el('p', { class: 'quiet-text' }, common.comingSoon));
   showKept(store.kept);
   keep(data.orders);
 

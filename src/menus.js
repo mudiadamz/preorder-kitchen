@@ -6,26 +6,26 @@ const NUMBERS = ['toolId', 'trays', 'units', 'prepPerTray', 'chill', 'bake', 'co
 const BY_PIECE = 'pcs'; // a donut goes into its bag in a minute, a jar takes longer
 
 export const tidyName = (text) => text.trim().replace(/\s+/g, ' ');
-const isSame = (one, other) => tidyName(one).toLowerCase() === tidyName(other).toLowerCase();
+export const isSameName = (one, other) => tidyName(one).toLowerCase() === tidyName(other).toLowerCase();
 
 export const packingOf = (unit) => (unit === BY_PIECE ? 1 : plainMenu.finishPerUnit);
 
 /** 'empty', 'taken', 'hidden' (taken by a menu that is out of sight), or null. id: the menu that is being changed. */
 export function nameProblem(name, menus, id) {
   if (!tidyName(name)) return 'empty';
-  const other = menus.find((menu) => menu.id !== id && isSame(menu.name, name));
+  const other = menus.find((menu) => menu.id !== id && isSameName(menu.name, name));
   if (!other) return null;
   return other.hidden ? 'hidden' : 'taken';
 }
 
 /** "kast, kstg" as a list, each once */
 export const shortNamesIn = (text) =>
-  text.split(/[,;\n]+/).map(tidyName).filter((name, index, all) => name && all.findIndex((other) => isSame(other, name)) === index);
+  text.split(/[,;\n]+/).map(tidyName).filter((name, index, all) => name && all.findIndex((other) => isSameName(other, name)) === index);
 
 /** The first of these names that another menu goes by: a chat with it could mean both. { name, menu } or null */
 export function takenShortName(names, menus, id) {
   for (const name of names) {
-    const menu = menus.find((one) => one.id !== id && [one.name, ...(one.shortNames ?? [])].some((other) => isSame(other, name)));
+    const menu = menus.find((one) => one.id !== id && [one.name, ...(one.shortNames ?? [])].some((other) => isSameName(other, name)));
     if (menu) return { name, menu };
   }
   return null;
@@ -34,7 +34,7 @@ export function takenShortName(names, menus, id) {
 /** Examples that are not in her list, hidden ones included. A package only when what is in it is there. */
 export function examplesLeft(menus) {
   const has = (id) => menus.some((menu) => menu.id === id && menu.kind !== 'package');
-  return exampleMenus().filter((example) => !menus.some((menu) => menu.id === example.id || isSame(menu.name, example.name))
+  return exampleMenus().filter((example) => !menus.some((menu) => menu.id === example.id || isSameName(menu.name, example.name))
     && (example.kind !== 'package' || example.parts.every((part) => has(part.menuId))));
 }
 

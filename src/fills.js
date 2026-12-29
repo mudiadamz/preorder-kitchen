@@ -1,7 +1,7 @@
 // Data to start from, for checks on localhost (?fill=) and for the tests. Built the way the app builds it.
 import { rearrange } from './answer.js';
 import { momentOf } from './dates.js';
-import { exampleKitchen, exampleOrders } from './examples.js';
+import { caseIngredients, exampleKitchen, exampleOrders, nastarRecipe } from './examples.js';
 import { openKitchen } from './kitchen.js';
 import { newOrder } from './orders.js';
 import { SAFE } from './planner.js';
@@ -17,7 +17,10 @@ export function filled(name, now) {
   if (name === 'choices') return { ...emptyStores(), ...exampleKitchen(), menus: menusWithChoices() };
   if (name !== 'case-a') return null;
   const twelve = { id: 'item', menuId: 'nastar', menuName: 'Nastar', units: 12, price: 75000, note: '' };
-  return withOrders([newOrder({ id: 'case-a', no: 1, buyer: 'Rina', items: [twelve], pickDate: '2026-12-30', pickMinute: 960, slack: SAFE, createdAt: CASE_A })], CASE_A);
+  return withOrders([newOrder({ id: 'case-a', no: 1, buyer: 'Rina', items: [twelve], pickDate: '2026-12-30', pickMinute: 960, slack: SAFE, createdAt: CASE_A })], CASE_A, {
+    ingredients: caseIngredients(),
+    menus: exampleKitchen().menus.map((menu) => (menu.id === 'nastar' ? { ...menu, ...nastarRecipe() } : menu)),
+  });
 }
 
 /** Brownies in three toppings, Nastar in two sizes of which one takes half a tray. */
@@ -29,8 +32,8 @@ export function menusWithChoices() {
   return exampleKitchen().menus.map((menu) => ({ ...menu, ...choices[menu.id] }));
 }
 
-function withOrders(orders, now) {
-  const data = { ...emptyStores(), ...exampleKitchen(), orders };
+function withOrders(orders, now, more) {
+  const data = { ...emptyStores(), ...exampleKitchen(), ...more, orders };
   let loads = 0;
   data.plan = planRecord(data, rearrange(openKitchen(data), stateFor(data, now)).plan.loads, now, () => `load-${++loads}`);
   return data;

@@ -129,6 +129,14 @@ textarea { width: 100%; }
 .menus .order .what { flex: 1 0 100%; }
 .tools .order .what { flex: 1 0 100%; color: var(--soft); }
 .save-actions { margin-top: 1rem; }
+.recipe .items { margin: .5rem 0 .75rem; }
+.recipe h4 { margin: 1rem 0 .25rem; }
+.shop-list .what { flex: 1 0 100%; color: var(--soft); }
+.order.plain { border: 1px solid var(--line); border-radius: .75rem; padding: .5rem 1rem; }
+.extras { list-style: none; margin: 0; padding: 0; }
+.extras .done label { color: var(--soft); text-decoration: line-through; }
+.extras + .link { justify-self: start; }
+.field .amount input { flex: 1 1 8rem; width: auto; min-width: 0; }
 .way-out { border-top: 1px solid var(--line); padding-top: .75rem; }
 /* The label beside its field; under each other when the letters are too big for that. */
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; padding: .25rem 0; }

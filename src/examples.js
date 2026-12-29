@@ -92,3 +92,18 @@ export function exampleOrders(menus, now, no = 1) {
 
 export const exampleQuestion = { menuId: 'nastar', units: 12, daysAhead: 2 };
 export const biggerQuestion = { menuId: 'nastar', units: 40 };
+
+/** What the shopping cases of the plan are counted with: one dough of Nastar gives 4 jars. */
+export const caseIngredients = () => [
+  { id: 'flour', name: 'Tepung terigu', base: 'g', packSize: 1000, packPrice: 13000, stock: 300 },
+  { id: 'margarine', name: 'Margarin', base: 'g', packSize: 200, packPrice: 9000, stock: 0 },
+  { id: 'sugar', name: 'Gula halus', base: 'g', packSize: 250, packPrice: 8000, stock: 0 },
+  { id: 'jam', name: 'Selai nanas', base: 'g', packSize: 1000, packPrice: 45000, stock: 0 },
+  { id: 'eggs', name: 'Telur', base: 'piece', packSize: 1, packPrice: 2500, stock: 5 },
+  { id: 'jars', name: 'Toples', base: 'piece', packSize: 1, packPrice: 4000, stock: 0 },
+];
+const line = (ingredientId, qty) => ({ ingredientId, qty });
+export const nastarRecipe = () => ({
+  recipe: { makes: 4, half: false, doughKeeps: true, items: [line('flour', 500), line('margarine', 250), line('sugar', 100), line('jam', 500), line('eggs', 4)] },
+  perUnit: [line('jars', 1)],
+});

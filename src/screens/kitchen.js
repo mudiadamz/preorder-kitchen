@@ -8,25 +8,27 @@ import { goodsText, isPackage, newPackage, partsText } from '../packages.js';
 import { specialSummary } from '../special-days.js';
 import { inHerTools } from '../tools.js';
 import { choicesOf, lowestPrice } from '../variants.js';
-import { common, kitchen as kitchenWords, menus as words, orders as orderWords, packages as packageWords, specialDays as dayWords, tools as toolWords, variants as variantWords } from '../words.js';
+import { common, ingredients as ingredientWords, kitchen as kitchenWords, menus as words, orders as orderWords, packages as packageWords, specialDays as dayWords, tools as toolWords, variants as variantWords } from '../words.js';
 import { backupScreen } from './backup.js';
+import { ingredientsPage } from './ingredients.js';
 import { menuEditor } from './menu-editor.js';
 import { specialDaysPage } from './special-days.js';
 import { toolsPage, toolsSummary } from './tools.js';
 
-/** refresh(page): 'menus', 'tools', 'days', or nothing for the first page */
+/** refresh(page): 'menus', 'tools', 'days', 'ingredients', or nothing for the first page */
 export function kitchenScreen(root, app) {
   const { data } = app;
   const counts = el('span', { class: 'what' });
   const hours = el('span', { class: 'what' });
   const special = el('span', { class: 'what' });
+  const bought = el('span', { class: 'what' });
   const backupBox = el('div');
   const place = (page, title, what) => el('li', {}, el('a', { class: 'place', href: `#kitchen/${page}` }, el('span', { class: 'who' }, title), what));
   const home = el('div', {},
-    el('ul', { class: 'places' }, place('menus', words.title, counts), place('tools', toolWords.title, hours), place('days', dayWords.title, special)),
+    el('ul', { class: 'places' }, place('menus', words.title, counts), place('tools', toolWords.title, hours), place('days', dayWords.title, special), place('ingredients', ingredientWords.title, bought)),
     backupBox);
   const backup = backupScreen(backupBox, app);
-  const pages = { menus: menusPage(app), tools: toolsPage(app), days: specialDaysPage(app) };
+  const pages = { menus: menusPage(app), tools: toolsPage(app), days: specialDaysPage(app), ingredients: ingredientsPage(app) };
   root.replaceChildren(home, ...Object.values(pages).map(({ node }) => node));
 
   function refresh(page) {
@@ -37,6 +39,7 @@ export function kitchenScreen(root, app) {
     counts.textContent = countText(data.menus);
     hours.textContent = toolsSummary(data);
     special.textContent = specialSummary(data.settings, dayOf(app.clock.now())) || dayWords.noneShort;
+    bought.textContent = data.ingredients.length ? ingredientWords.count(data.ingredients.length) : ingredientWords.noneShort;
     backup.refresh();
   }
   return { refresh };

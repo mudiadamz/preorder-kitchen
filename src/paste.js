@@ -197,17 +197,35 @@ export function unchosen(drafts) {
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** What was asked under `name`, on any card, is an item of this menu: it was made just now, or she said that it is meant. */
+/**
+ * The item that more of this menu, with no choice said yet, can be added to: nothing is lost or guessed by it. Not one
+ * with a choice, a note or an unsure amount. "Which one?" may be open, as it is for what is added.
+ */
+function itemToJoin({ order, doubts }, menu) {
+  const open = choicesOf(menu).length ? 'variant' : '';
+  return order.items.find((item) => item.menuId === menu.id && !item.variantId && item.units && !item.note?.trim() && (doubts.items[item.id] ?? []).join() === open);
+}
+
+/**
+ * What was asked under `name`, on any card, is an item of this menu: it was made just now, or she said that it is meant.
+ * It is added to the item of that menu when there is one to join, also above the most of one item: the card then says so.
+ */
 export function withMenu(drafts, name, menu, newId) {
   return drafts.map((draft) => {
     const asked = draft.unknown.filter((one) => sameName(one.name, name));
     if (!asked.length) return draft;
     const units = asked.reduce((sum, one) => sum + one.units, 0);
+    const unknown = draft.unknown.filter((one) => !asked.includes(one));
+    const same = itemToJoin(draft, menu);
+    if (same) {
+      const items = draft.order.items.map((item) => (item === same ? { ...item, units: item.units + units } : item));
+      return { ...draft, unknown, order: { ...draft.order, items } };
+    }
     const id = newId();
     return {
       ...draft,
       ...(choicesOf(menu).length && { doubts: { ...draft.doubts, items: { ...draft.doubts.items, [id]: ['variant'] } } }),
-      unknown: draft.unknown.filter((one) => !asked.includes(one)),
+      unknown,
       order: { ...draft.order, items: [...draft.order.items, { id, menuId: menu.id, menuName: menu.name, units, price: menu.price ?? 0, note: '' }] },
     };
   });

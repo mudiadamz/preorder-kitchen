@@ -1,6 +1,7 @@
 // One file with everything in it: made, checked before it touches anything, and when to ask for a new one. Pure.
 import { DAY, clockText, dateOfDay, dayOf, isDate, minuteOf } from './dates.js';
 import { DATA_VERSION, STEPS, migrate, printOf, versionAfter } from './migrations.js';
+import { BASES } from './quantities.js';
 import { LISTS, SINGLES } from './store.js';
 
 const APP = 'preorder-kitchen';
@@ -89,17 +90,23 @@ const all = (record, names, test) => names.every((name) => test(record[name]));
 
 function isSound(stores) {
   if (!LISTS.every((name) => isList(stores[name]))) return false;
-  const { settings, tools, menus, orders } = stores;
+  const { settings, tools, menus, orders, ingredients, shoppingExtras } = stores;
   const toolIds = new Set(tools.map((tool) => tool.id));
   const menuById = new Map(menus.map((menu) => [menu.id, menu]));
   return isSettings(settings)
     && tools.every((tool) => isText(tool.name) && isWhole(tool.trays, 1) && isWhole(tool.count, 1))
     && menus.length > 0 && menus.every((menu) => isMenu(menu, toolIds, menuById))
-    && orders.every((order) => isOrder(order, menuById));
+    && orders.every((order) => isOrder(order, menuById))
+    && ingredients.every(isIngredient)
+    && shoppingExtras.every((extra) => isText(extra.text));
 }
 
 /** Records with an id each. The same id twice would leave one of them out without a word. */
 const isList = (list) => isListOf(list, (record) => isRecord(record) && isText(record.id)) && new Set(list.map((record) => record.id)).size === list.length;
+
+const isIngredient = (one) => isText(one.name) && BASES.includes(one.base) && all(one, ['packPrice', 'stock'], isAmount) && maybe(one.packSize, (size) => isAmount(size) && size > 0);
+const isLines = (list) => isListOf(list, (line) => isRecord(line) && isText(line.ingredientId) && isAmount(line.qty));
+const isRecipe = (recipe) => isRecord(recipe) && isWhole(recipe.makes, 1) && isLines(recipe.items);
 
 const isDayHours = (day) => all(day, ['start', 'end', 'breakStart', 'breakEnd'], (minute) => maybe(minute, isMinute)) && maybe(day.away, (away) => isListOf(away, isSpan))
   && maybe(day.people, (people) => isWhole(people, 1));
@@ -120,12 +127,13 @@ function isMenu(menu, toolIds, menuById) {
   }
   return maybe(menu.toolId, (id) => toolIds.has(id))
     && isWhole(menu.trays, 1) && isWhole(menu.units, 1) && all(menu, ['prepPerTray', 'chill', 'bake', 'cool', 'doughWait'], isAmount)
+    && maybe(menu.recipe, isRecipe) && maybe(menu.perUnit, isLines)
     && maybe(menu.variants, (list) => isListOf(list, isVariant));
 }
 
 const isVariant = (one) => isRecord(one) && isText(one.id) && isText(one.name)
   && maybe(one.factor, (factor) => Number.isFinite(factor) && factor > 0)
-  && maybe(one.price, isAmount) && maybe(one.finishPerUnit, isAmount)
+  && maybe(one.price, isAmount) && maybe(one.finishPerUnit, isAmount) && maybe(one.perUnit, isLines)
   && maybe(one.shortNames, (names) => isListOf(names, isText));
 
 const isOrder = (order, menuById) => isDate(order.pickDate) && isMinute(order.pickMinute) && STATUSES.includes(order.status)

@@ -3,9 +3,11 @@ import { duration } from '../dates.js';
 import { button, el, moneyLine, newId, numberLine, openSheet, toast } from '../dom.js';
 import { isLastShown, isUsed, menuToKeep, nameProblem, packingOf, shortNamesIn, takenShortName, withKept } from '../menus.js';
 import { withContents } from '../packages.js';
+import { withRecipe } from '../recipes.js';
 import { isVariantUsed, withVariants } from '../variants.js';
 import { common, fit as fitWords, kitchen as kitchenWords, menuForm as formWords, menus as words, orderForm, packages as packageWords } from '../words.js';
 import { packageLines } from './package-lines.js';
+import { recipeLines } from './recipe-lines.js';
 import { variantLines } from './variant-lines.js';
 
 const OWN = 'own';
@@ -13,8 +15,8 @@ const NEW_STEAMER = 'new-steamer';
 const NO_TOOL = 'none';
 const WAITS = [120, 1440]; // minutes the dough may stand: a while, or the night
 
-/** menu: one of hers, or a new one to start from; draft: what was filled in before the form was closed. */
-export function menuEditor(app, menu, { draft: filledIn } = {}) {
+/** menu: one of hers, or a new one to start from; draft: what was filled in before the form was closed; showRecipe: open at the recipe. */
+export function menuEditor(app, menu, { draft: filledIn, showRecipe = false } = {}) {
   const { data } = app;
   const isNew = !data.menus.some((one) => one.id === menu.id);
   const isPackage = menu.kind === 'package';
@@ -27,12 +29,14 @@ export function menuEditor(app, menu, { draft: filledIn } = {}) {
   let touched = Boolean(filledIn);
   let closed = false; // on purpose: saved, hidden or deleted
   let choices; // its sizes or toppings; a package has none
+  let recipe; // nor a recipe
   const broken = new Set();
 
   const set = (field, value) => {
     one[field] = value;
     touched = true;
     choices?.update();
+    recipe?.update();
   };
   const line = (field, options, use = (value) => set(field, value)) => {
     const { value = one[field], low = 1, high = 999 } = options;
@@ -107,6 +111,7 @@ export function menuEditor(app, menu, { draft: filledIn } = {}) {
   function draw() {
     broken.clear();
     choices?.update();
+    recipe?.update();
     const { minutes } = kitchenWords;
     const withTool = tool !== NO_TOOL;
     const kind = toolKind();
@@ -155,7 +160,8 @@ export function menuEditor(app, menu, { draft: filledIn } = {}) {
   draw();
 
   const isInUse = (id) => isVariantUsed(menu.id, id, data);
-  if (!isPackage) choices = variantLines({ menu: one, newVariantId: app.newId, isUsed: isInUse, toolKind, unitName, ontouch: () => { touched = true; } });
+  if (!isPackage) choices = variantLines({ menu: one, newVariantId: app.newId, isUsed: isInUse, toolKind, unitName, ontouch: () => { touched = true; recipe?.update(); } });
+  if (!isPackage) recipe = recipeLines({ app, menu: one, unitName, ontouch: () => { touched = true; }, isOpen: showRecipe });
 
   const contents = isPackage && packageLines({ menu: one, menus: data.menus, newPartId: app.newId, ontouch: () => { touched = true; } });
   const isOrdered = isPackage && data.orders.some((order) => order.items.some((item) => item.menuId === menu.id));
@@ -183,10 +189,10 @@ export function menuEditor(app, menu, { draft: filledIn } = {}) {
       rare.open = true;
       return refuse(wrong, words.shortNameTaken(taken.name, taken.menu.name), rareLines.querySelector('input'));
     }
-    if ((choices && !choices.check()) || (contents && !contents.check())) return;
+    if ((choices && !choices.check()) || (recipe && !recipe.check()) || (contents && !contents.check())) return;
     if (!isPackage) one.toolId = tool === NO_TOOL ? null : tool === NEW_STEAMER ? app.addTool('steamer', formWords.tools.steamer, steamerTrays).id : tool;
     const tidied = menuToKeep(one, menu);
-    const kept = isPackage ? withContents(tidied, menu, app.newId) : withVariants(tidied, menu, isInUse);
+    const kept = isPackage ? withContents(tidied, menu, app.newId) : withRecipe(withVariants(tidied, menu, isInUse));
     leave();
     const undo = app.setMenus(withKept(data.menus, kept));
     toast(words.saved(kept.name), { label: common.undo, run: undo });
@@ -232,6 +238,7 @@ export function menuEditor(app, menu, { draft: filledIn } = {}) {
     isOrdered && el('p', { class: 'quiet-text' }, packageWords.follows),
     numbers,
     choices?.node,
+    recipe?.node,
     rare,
     wrong,
     el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'main' }, orderForm.save)),
@@ -245,4 +252,5 @@ export function menuEditor(app, menu, { draft: filledIn } = {}) {
     },
   });
   if (!one.name) name.focus();
+  else if (showRecipe) recipe.node.querySelector('summary').focus();
 }

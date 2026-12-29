@@ -1,5 +1,6 @@
 // What a buyer reads, in WhatsApp. No name of the app, no price unless asked, no overtime.
 import { clockText, dayFromDate, longDate } from './dates.js';
+import { rupiah } from './money.js';
 
 const day = (date) => longDate(dayFromDate(date));
 
@@ -61,6 +62,13 @@ export function dayPlan({ date, rows, pickups }) {
     ...(pickups.length ? ['', 'Diambil:', ...pickups.map((one) => `- ${one.time} ${one.who}: ${one.what}${notes(one) && ` (${notes(one)})`}`)] : []),
   ].join('\n');
 }
+
+/** For who goes to the shop. unpriced: names that the sum leaves out. */
+export const shoppingText = ({ date, lines, cost, unpriced }) => [
+  `*Belanja PO, sampai ${date}*`,
+  ...lines.map((line) => `- ${line}`),
+  ...(cost ? [`Kira-kira ${rupiah(cost)}${unpriced.length ? `, belum termasuk ${unpriced.join(', ')}` : ''}`] : []),
+].join('\n');
 
 /** The same for all days to come, item by item. */
 export const itemsRecap = ({ first, last, items, goods }) => [

@@ -30,6 +30,7 @@ export function migratePhone({ stores, aside }, from, steps = STEPS) {
  * What she entered, as a short text: the same as long as she changed nothing. The schedule, its marks on the orders and
  * the date of the backup change by themselves.
  */
-export const printOf = ({ settings, tools, menus, orders }) => digest([
+export const printOf = ({ settings, tools, menus, orders, ingredients = [], shoppingExtras = [] }) => digest([
   { ...settings, lastBackupAt: undefined }, tools, menus, orders.map((order) => ({ ...order, slack: undefined, askedPickedUp: undefined })),
+  ...(ingredients.length || shoppingExtras.length ? [ingredients, shoppingExtras] : []), // left out when empty: prints were made before there were any
 ]);

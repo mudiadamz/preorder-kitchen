@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rearrange } from '../src/answer.js';
-import { exampleKitchen } from '../src/examples.js';
+import { exampleKitchen, exampleMenus } from '../src/examples.js';
 import { openKitchen } from '../src/kitchen.js';
+import { readOrder } from '../src/reading.js';
 import { apart, changedOrder, corrected, draftsFrom, missingIn, notMeant, ordersFrom, replacing, reviewed, totalOf, twinOf, withMenu, withOrders } from '../src/paste.js';
 import { answerList } from '../src/fit-list.js';
 import { startOf } from '../src/planner.js';
@@ -168,6 +169,48 @@ test('food that looks like one menu is not taken before she says so', () => {
   const sized = { ...lapis, variants: [{ id: 'small', name: 'Kecil' }, { id: 'big', name: 'Besar' }] };
   const [draft] = withMenu(drafts, 'lapis', sized, newId);
   assert.deepEqual(draft.doubts.items[draft.order.items[1].id], ['variant'], 'which size is still asked');
+});
+
+test('food she says is a menu that is on the card already is added to that item', () => {
+  const lapis = { ...exampleMenus()[0], id: 'lapis', name: 'Lapis legit', price: 90000, shortNames: [], variants: [] };
+  const read = readOrder('lapis 2 sama lapis legit 1, nastar 1', { menus: [...exampleMenus(), lapis], now: MON8 });
+  const drafts = draftsOf(read, reading('Dewi', { nastar: 3 }));
+  const before = structuredClone(drafts);
+  const [first, other] = withMenu(drafts, 'lapis', { ...lapis, price: 95000 }, newId);
+  const [item, nastar] = drafts[0].order.items;
+  assert.deepEqual(first.order.items, [{ ...item, units: 3 }, nastar], 'one line, with its id, price and place');
+  assert.deepEqual([item.units, item.price, first.unknown], [1, 90000, []]);
+  assert.equal(other, drafts[1]);
+  assert.deepEqual(drafts, before, 'what was given stays as it was');
+});
+
+test('food she says is a menu stays a line of its own when joining would lose or guess something', () => {
+  const lapis = { id: 'lapis', name: 'Lapis legit', price: 90000, variants: [] };
+  const sized = { ...lapis, variants: [{ id: 'small', name: 'Kecil' }, { id: 'big', name: 'Besar' }] };
+  /** The card with this item of the menu on it, after "lapis 2" was said to be that menu: [units, doubts] of every line. */
+  const lines = (menu, { note = '', ...item } = {}) => {
+    const [draft] = draftsOf(reading('Rina', {}, { items: [{ menuId: 'lapis', menuName: 'Lapis legit', units: 1, price: 90000, doubts: [], ...item }], unknown: [{ name: 'lapis', units: 2, maybe: 'lapis' }] }));
+    draft.order.items[0].note = note;
+    const [{ order, doubts }] = withMenu([draft], 'lapis', menu, newId);
+    assert.deepEqual(order.items[0], { ...draft.order.items[0], units: order.items[0].units });
+    return order.items.map(({ id, units }) => [units, doubts.items[id] ?? []]);
+  };
+  assert.deepEqual(lines(lapis), [[3, []]]);
+  assert.deepEqual(lines(sized, { variantId: 'small', variantName: 'Kecil' }), [[1, []], [2, ['variant']]], 'a size was chosen there');
+  assert.deepEqual(lines(sized), [[1, []], [2, ['variant']]], 'the size is not asked there');
+  assert.deepEqual(lines(lapis, { units: null }), [[null, []], [2, []]], 'no amount');
+  assert.deepEqual(lines(lapis, { doubts: ['units'] }), [[1, ['units']], [2, []]], 'an unsure amount');
+  assert.deepEqual(lines(lapis, { doubts: ['menu'] }), [[1, ['menu']], [2, []]], 'an unsure menu');
+  assert.deepEqual(lines(lapis, { note: 'tanpa kismis' }), [[1, []], [2, []]], 'a note of its own');
+  assert.deepEqual(lines(sized, { doubts: ['variant'] }), [[3, ['variant']]], 'the size is asked once for all');
+  assert.deepEqual(lines(sized, { doubts: ['units', 'variant'] }), [[1, ['units', 'variant']], [2, ['variant']]]);
+});
+
+test('a sum above the most of one item keeps the card back, it does not slip by as two lines', () => {
+  const nastar = kitchen.menu('nastar');
+  const [draft] = withMenu(draftsOf(reading('Rina', { nastar: 600 }, { unknown: [{ name: 'nas', units: 600, maybe: 'nastar' }] })), 'nas', nastar, newId);
+  assert.deepEqual(draft.order.items.map(({ units }) => units), [1200]);
+  assert.deepEqual(missingIn(draft, kitchen, MON8), ['tooMany']);
 });
 
 test('doubts stand beside the order, are not kept with it, and go once the card was corrected', () => {
