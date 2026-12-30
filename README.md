@@ -1,49 +1,76 @@
 # Dapur PO
 
-**Sebelum bilang "bisa" ke pembeli, cek dulu ordernya muat nggak di dapurmu, dan mulai bikinnya kapan.**
+**Sebelum bilang "bisa" ke pembeli, cek dulu ordernya muat nggak di dapurmu, belanja apa, dan mulai bikin jam berapa.**
 
 <p align="center">
-  <a href="https://dapur.admuiux.com"><img src="docs/demo.gif" width="360" alt="Ilustrasi: pembeli minta tambah 30 toples nastar buat Rabu jam 4 sore, Dapur PO menjawab NGGAK MUAT beserta yang masih bisa, lalu balasannya siap dikirim"></a>
+  <a href="https://dapur.admuiux.com"><img src="docs/demo.gif" width="360" alt="Ilustrasi: pembeli minta 40 toples nastar buat Rabu, Dapur PO menjawab NGGAK MUAT dan menawarkan 27 toples atau hari Jumat. Balasannya tinggal ditempel, pembeli pilih Jumat, lalu keluar daftar belanja dan jadwal bikinnya"></a>
 </p>
 
 <h3 align="center"><a href="https://dapur.admuiux.com">Coba di HP-mu, gratis</a></h3>
 
-Buat yang jualan makanan sistem PO dari rumah: kue kering, brownies, hampers, frozen food. Isi oven muat berapa loyang,
-jam kerja, dan lama bikinnya. Dapur PO menyusun jadwalnya, lalu menjawab MUAT, MEPET, atau NGGAK MUAT, beserta yang
-masih bisa: jumlah yang lebih kecil, tanggal lain, atau lembur sampai jam berapa.
+<p align="center">Jalan di browser HP. Tanpa daftar, dan sekali dibuka jalan juga tanpa internet.</p>
 
-Tanpa daftar, tanpa server. Yang kamu isi cuma tersimpan di HP-mu. Sekali dibuka, app-nya jalan juga tanpa internet.
+## Pernah begini?
 
-Masih dibangun. Yang sudah jalan: cek satu order, saran kalau nggak muat, "paling cepat kapan", menu sendiri, balasan
-siap kirim ke pembeli, dan daftar order per tanggal: totalnya, yang nunggu DP, dan yang bentrok. Order baru dicek
-terhadap yang sudah ada dan yang sedang dimasak. Chat pembeli bisa ditempel: dibaca jadi kartu, dibetulkan, lalu
-disimpan sekaligus. Kalau nggak muat semua, ketahuan siapa yang muat, urut dari atas.
-Semua datanya bisa disimpan jadi satu file cadangan, lalu dipulihkan.
+Pembeli nanya, "Kak, Rabu bisa 40 toples?" Kamu jawab bisa. Malam sebelumnya baru ketahuan ovennya nggak ngejar.
 
-## For developers
+Dapur PO buat yang jualan makanan sistem PO dari rumah: kue kering, brownies, kue ulang tahun, hampers, frozen food. Isi ovenmu muat berapa loyang, jam kerjamu, dan lama bikinnya. Jawabannya keluar sebelum kamu balas chat.
 
-Plain ES modules, no bundler and no dependencies. Serve the folder and open it:
+## Yang kamu dapat
 
-```
+- **Muat nggak?** MUAT, MEPET, atau NGGAK MUAT, lengkap sama jam mulainya. Order lain yang udah kamu terima ikut dihitung.
+- **Kalau nggak muat, yang masih bisa apa.** Jumlah yang lebih kecil, tanggal lain, atau lembur sampai jam berapa. Balasan ke pembeli tinggal disalin.
+- **Tempel chat, jadi order.** Satu pembeli atau daftar banyak orang sekaligus. Hasil bacanya kamu cek dulu sebelum disimpan.
+- **Rekap per tanggal.** Total tiap menu, siapa yang belum DP, dan tanggal mana yang udah padat.
+- **Jadwal bikin per jam.** Dicentang sambil jalan. Kalau telat, sisanya disusun ulang.
+- **Daftar belanja per bungkus.** Dihitung dari resepmu, dikurangi stok yang masih ada.
+- **DP sampai lunas.** Teks tagihannya siap dikirim ke WA.
+- **Datanya punyamu.** Bisa disimpan jadi file cadangan, atau dibuka di Excel dan Google Sheets.
+
+## Yang sering ditanya
+
+**Hitungannya pasti bener?** Nggak dijamin. Hitungannya ikut angka yang kamu isi, jadi ganti angka contohnya sama angka dapurmu. MUAT artinya masih keburu walau semua kerjaan molor 15%.
+
+**Apa yang nggak dihitung?** Tempat di kulkas, mixer, kompor, waktu belanja, dan waktu ngantar. Dua menu yang dipanggang bareng juga dihitung masuk sendiri-sendiri.
+
+**Harus isi resep dulu?** Nggak. Resep cuma buat belanja dan stok.
+
+**Orderku kesimpen di mana?** Di HP-mu aja. Nggak ada yang dikirim, kecuali kamu sendiri yang ngirim, misalnya lewat WA. Kalau HP hilang atau data browsernya dihapus, ordernya ikut hilang, jadi simpan file cadangannya di tempat lain juga.
+
+---
+
+## Buat developer
+
+Halaman statis dari ES modules biasa. Tanpa framework, bundler, atau dependency.
+
+```sh
 python -m http.server 8000
 npm test
 ```
 
-On localhost the address can set the clock and the data: `?now=2026-12-28T08:00&fill=empty` (`&run=1` lets it run on;
-`fill` is `empty`, `example` or `case-a`).
+| Perintah | Hasilnya |
+|---|---|
+| `npm test` | Semua test, cukup dengan Node.js |
+| `npm run site` | Folder `site/` yang siap online, plus daftar file yang disimpan service worker |
+| `npm run demo` | `docs/demo.json`, isi GIF di atas yang diambil dari jawaban app. Digambar oleh `scripts/demo.py` (butuh Pillow, font Windows) |
 
-`npm run site` copies what goes online into `site/` and writes the list of files that the service worker keeps. To try
-it without internet, serve `site/` and open it with `?offline=1`: on localhost nothing is kept otherwise.
+Di localhost, jam dan datanya bisa diatur dari alamat: `?now=2026-12-28T08:00&fill=example`. `fill` bisa `empty`, `example`, `case-a`, `choices`, atau `full`, dan `&run=1` membuat jamnya jalan terus. Mode offline dicoba dari `site/` dengan `?offline=1`.
 
-- `src/planner.js` places every load backwards from the pickup time, for the hands, tools and hours there are
-- `src/plan-checker.js` proves a schedule without knowing the planner; the tests run it on 100 made-up kitchens
-- `src/answer.js` and `src/advice.js` turn schedules into an answer, a reason and what still works
-- `src/progress.js` keeps the schedule beside the orders: begun work stays, a clash stays with the order that caused it
-- `src/planner-worker.js` does that off the main thread
-- `src/backup.js` makes the backup file, and checks one before it may replace anything
-- `src/migrations.js` brings the data of an older app, on the phone or in a backup file, to the shape of this one
-- `src/fit-list.js` answers for a whole pasted list: who fits from the top down, who is tight, who has no place
-- `src/paste.js` turns what was read in a chat into orders: what is missing, what is there already
-- `service-worker.js` opens the app without internet, each version with its own files; `src/offline.js` is the page's side
-- the words on screen are in `src/words.js` (titles, tabs and the loading error in `index.html`), every text for a buyer in
-  `src/texts.js`
+| File | Isi |
+|---|---|
+| `src/planner.js` | Menyusun kerjaan mundur dari jam ambil, sesuai orang, alat, dan jam kerja |
+| `src/plan-checker.js` | Memeriksa jadwal tanpa tahu cara planner menyusunnya. Test memakainya di banyak dapur karangan |
+| `src/answer.js`, `src/advice.js` | Dari jadwal ke jawaban, alasannya, dan yang masih bisa |
+| `src/planner-worker.js` | Menjalankan hitungannya di luar main thread |
+| `src/progress.js` | Jadwal di samping order: yang udah dikerjakan tetap, yang bentrok ketahuan punya siapa |
+| `src/reading.js`, `src/reading-list.js`, `src/paste.js` | Dari chat ke order: yang kebaca, yang kurang, dan yang udah ada |
+| `src/shopping.js`, `src/stock.js` | Adonan, bungkus yang dibeli, dan stok yang ikut jadwal |
+| `src/backup.js`, `src/migrations.js` | File cadangan, dan data dari versi lama |
+| `src/words.js`, `src/texts.js` | Kata di layar, dan teks buat pembeli |
+| `service-worker.js`, `src/offline.js` | Buka tanpa internet, tiap versi dengan filenya sendiri |
+
+## Pembuatnya
+
+Dibuat oleh [Adam Mudianto](https://mudiadamz.github.io/speaking/), developer lead. Membuat software sejak 2015. Ada yang mau ditanyakan? Sapa saja di [Threads @adm.uiux](https://www.threads.com/@adm.uiux).
+
+Lisensi [MIT](LICENSE).

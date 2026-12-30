@@ -1,0 +1,73 @@
+{
+  "question": "Kak, nastar 40 toples buat Rabu jam 4 sore bisa?",
+  "asked": [
+    "Nastar",
+    "40 toples",
+    "Rab 30 Des, 16.00"
+  ],
+  "refusal": {
+    "verdict": "NGGAK MUAT",
+    "why": "Tenagamu kurang: butuh 21 jam 40 menit kerja, yang kosong 21 jam.",
+    "title": "Yang masih bisa:",
+    "offers": [
+      {
+        "text": "27 toples, tetap Rab 30 Des",
+        "say": "muat"
+      },
+      {
+        "text": "40 toples, ambil Jum 1 Jan",
+        "say": "muat"
+      }
+    ]
+  },
+  "reply": "Maaf Kak, 40 toples Nastar buat Rabu 30 Des udah nggak keburu. Yang masih bisa: 27 toples Nastar di hari yang sama, atau 40 toples Nastar buat Jumat 1 Jan. Mau yang mana?",
+  "agreed": "Oke Kak, buat Jumat aja ya",
+  "acceptance": {
+    "verdict": "MUAT",
+    "order": "40 toples Nastar, Jum 1 Jan",
+    "why": "Mulai paling lambat Sen 13.35. 20 kali panggang. Kalau semua molor 15%, masih keburu."
+  },
+  "shopping": {
+    "until": "Belanja buat bikin sampai Jum 1 Jan",
+    "lines": [
+      {
+        "name": "Tepung terigu",
+        "buy": "5 bungkus (1 kg)",
+        "why": "butuh 5.000 g, punya 300 g, sisa 300 g"
+      },
+      {
+        "name": "Margarin",
+        "buy": "13 bungkus (200 g)",
+        "why": "butuh 2.500 g, sisa 100 g"
+      },
+      {
+        "name": "Gula halus",
+        "buy": "4 bungkus (250 g)",
+        "why": "butuh 1.000 g"
+      },
+      {
+        "name": "Selai nanas",
+        "buy": "5 bungkus (1 kg)",
+        "why": "butuh 5.000 g"
+      },
+      {
+        "name": "Telur",
+        "buy": "35",
+        "why": "butuh 40, punya 5"
+      },
+      {
+        "name": "Toples",
+        "buy": "40",
+        "why": "butuh 40"
+      }
+    ],
+    "cost": "Kira-kira Rp686.500"
+  },
+  "schedule": [
+    "*Jadwal Sen 28 Des*",
+    "- 13.35-14.35 Siapin 2 loyang Nastar",
+    "- 14.35 Oven: Nastar, 2 loyang, panggang 35 menit",
+    "- 14.40-15.40 Siapin 2 loyang Nastar",
+    "- 15.40 Oven: Nastar, 2 loyang, panggang 35 menit"
+  ]
+}

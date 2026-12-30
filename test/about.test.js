@@ -76,7 +76,7 @@ test('her data stays on the phone: no code sends anything, and the only other ad
 });
 
 test('the page loads nothing from elsewhere: no counter, no font, no script', () => {
-  const html = read('index.html').replace(/<meta property="og:[^>]*>/g, ''); // read by who shows the link, not by her phone
+  const html = read('index.html').replace(/<meta property="og:[^>]*>|<link rel="canonical"[^>]*>/g, ''); // read by who shows or finds the link, not by her phone
   for (const [, address] of html.matchAll(/\b(?:src|href)="([^"]*)"/g)) assert.doesNotMatch(address, /^(?:https?:)?\/\//, address);
   assert.doesNotMatch(read('style.css'), /@import|url\(\s*['"]?(?:https?:)?\/\//);
 });

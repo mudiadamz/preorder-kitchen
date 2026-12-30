@@ -77,7 +77,7 @@ function browser({ from = site, caches = new Map(), pages = 1 } = {}) {
 
 test('every file that the app asks for is kept for use without internet', () => {
   const page = readFileSync(join(ROOT, 'index.html'), 'utf8');
-  const wanted = [...page.matchAll(/<(?:script|link)[^>]+(?:src|href)="(?!data:)([^"]+)"/g)].map(([, name]) => name);
+  const wanted = [...page.matchAll(/<(?:script|link(?! rel="canonical"))[^>]+(?:src|href)="(?!data:)([^"]+)"/g)].map(([, name]) => name);
   const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.webmanifest'), 'utf8'));
   wanted.push(...manifest.icons.map((icon) => icon.src));
   assert.ok(wanted.includes('style.css') && wanted.includes('src/app.js') && wanted.includes('manifest.webmanifest'));
