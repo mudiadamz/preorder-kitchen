@@ -20,7 +20,7 @@ test('a no offers only what fits, never overtime or the tight most', () => {
   const suggestions = [...advising(plain, { orders: [], now: MON8 }, order([['nastar', 40]], WED16))].filter(Boolean);
   assert.equal(
     replyFor({ ...asked, say: 'no', suggestions }),
-    'Kak, 40 toples Nastar buat Rabu 30 Des udah nggak keburu. Yang masih bisa: 27 toples Nastar di hari yang sama, atau 40 toples Nastar buat Jumat 1 Jan. Mau yang mana?',
+    'Maaf Kak, 40 toples Nastar buat Rabu 30 Des udah nggak keburu. Yang masih bisa: 27 toples Nastar di hari yang sama, atau 40 toples Nastar buat Jumat 1 Jan. Mau yang mana?',
   );
   const tight = [{ kind: 'amount', units: 3, say: 'tight' }, { kind: 'hours', extra: 60, days: {}, say: 'fits' }];
   assert.match(replyFor({ ...asked, say: 'no', suggestions: tight }), /Yang masih bisa: 3 toples Nastar di hari yang sama\. Mau\?$/);

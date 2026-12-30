@@ -27,9 +27,9 @@ export function replyFor({ say, what, pickDate, pickMinute, suggestions = [], am
   const options = (sure.length ? sure : useful).map((one) =>
     one.kind === 'amount' ? `${amountOf(one.units)} di hari yang sama` : `${amountOf()} buat ${day(one.pickDate)}`,
   );
-  const sorry = `Kak, ${what} buat ${day(pickDate)} udah nggak keburu.`;
-  if (!options.length) return `${sorry} Maaf ya.`;
-  return `${sorry} Yang masih bisa: ${options.join(', atau ')}. ${options.length > 1 ? 'Mau yang mana?' : 'Mau?'}`;
+  const late = `Kak, ${what} buat ${day(pickDate)} udah nggak keburu.`;
+  if (!options.length) return `${late} Maaf ya.`;
+  return `Maaf ${late} Yang masih bisa: ${options.join(', atau ')}. ${options.length > 1 ? 'Mau yang mana?' : 'Mau?'}`;
 }
 
 /** To a buyer who was told yes. what: the whole order; amountOf(units): less of it. Longer hours are her own business. */

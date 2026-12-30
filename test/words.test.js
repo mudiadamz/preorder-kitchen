@@ -9,7 +9,9 @@ const withoutComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(
 /** What stands between quotes. The code within a template is read along; it is English, so it hits no Indonesian word. */
 const saidIn = (code) => withoutComments(code).match(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g);
 const pageWords = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '').match(/content="[^"]*"|>[^<]+</g);
-const said = [...saidIn(read('src/words.js')), ...saidIn(read('src/texts.js')), ...pageWords];
+const manifest = JSON.parse(read('manifest.webmanifest')); // its words stand on her home screen
+const installWords = [manifest.name, manifest.short_name, manifest.description, ...manifest.shortcuts.map((one) => one.name)];
+const said = [...saidIn(read('src/words.js')), ...saidIn(read('src/texts.js')), ...pageWords, ...installWords];
 const found = (pattern) => said.filter((text) => pattern.test(text));
 
 test('the words are found at all', () => {
