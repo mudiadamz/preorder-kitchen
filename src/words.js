@@ -524,8 +524,8 @@ export const about = {
   notCounted: 'Yang nggak dihitung',
   leftOut: [
     'Tempat di kulkas, mixer, kompor, dan meja.',
-    'Waktu belanja dan ngantar. Kalau rumahnya jauh, majuin jam antarnya.',
-    'Dua menu dipanggang bareng. Tiap menu dihitung masuk sendiri.',
+    'Waktu belanja dan ngantar. Kalau diantar jauh, isi jamnya jam berangkat. Jam itu juga yang muncul di chat buat pembeli.',
+    'Dua menu dipanggang bareng. Tiap menu dapat giliran sendiri.',
     'Listrik mati, oven rewel, atau kamu lagi sakit.',
   ],
   noPromise: 'Bukan jaminan',
