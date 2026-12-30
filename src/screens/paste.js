@@ -1,6 +1,6 @@
 // S4: a chat or a whole list, read into cards. Nothing is kept before she has seen it; what is unsure says so on its card.
 import { dateOfDay, clockText, dayFromDate, dayOf, minuteOf, shortDate } from '../dates.js';
-import { button, dateOptions, el, newId, openSheet, toast } from '../dom.js';
+import { button, dateOptions, el, keepingFocus, newId, nextQuestion, openSheet, question, toast } from '../dom.js';
 import { toKeep } from '../fit-list.js';
 import { openKitchen } from '../kitchen.js';
 import { apart, corrected, draftsFrom, notMeant, ordersFrom, replacing, reviewed, totalOf, unchosen, withMenu, withOrders, withVariant } from '../paste.js';
@@ -53,8 +53,10 @@ export function pasteSheet(app, kept = {}) {
 
   const look = () => reviewed(drafts, { kitchen: openKitchen(data), now: clock.now(), orders: data.orders });
 
+  const goOn = () => nextQuestion(sheet);
+
   function say(text, action) {
-    status.replaceChildren(...(text ? [el('p', { class: 'said' }, text, ' ', action && button(action.label, action.run, 'link'))] : []));
+    keepingFocus(status, () => status.replaceChildren(...(text ? [el('p', { class: 'said' }, text, ' ', action && button(action.label, action.run, 'link'))] : [])), goOn);
   }
 
   function read() {
@@ -94,7 +96,9 @@ export function pasteSheet(app, kept = {}) {
   const changeOrder = (draft, fields) => change(draft, { ...draft, order: { ...draft.order, ...fields } });
 
   // ---- drawing
-  function draw() {
+  const draw = () => keepingFocus(sheet, drawAll, goOn);
+
+  function drawAll() {
     readButton.textContent = hasRead ? words.readAgain : words.read;
     readButton.className = drafts.length ? '' : 'main';
     box.rows = drafts.length ? 3 : 6;
@@ -120,10 +124,10 @@ export function pasteSheet(app, kept = {}) {
       incomplete > 0 && el('p', { class: 'quiet-text' }, words.incomplete(incomplete)),
       dateless.length > 1 && dateForAll(dateless),
       ...unchosen(drafts).map(choiceForAll),
-      twins.length > 1 && el('div', { class: 'ask' }, el('p', {}, words.manyExist(twins.length)),
-        el('div', { class: 'actions' }, button(words.skipAll, () => choose(twins, 'skip')), button(words.addAll, () => choose(twins, 'add')))),
-      updates.length > 1 && el('div', { class: 'ask' }, el('p', {}, words.manyChanged(updates.length)),
-        el('div', { class: 'actions' }, button(words.replaceAll, () => replaceAll(updates)), button(words.addAll, () => choose(updates, 'add')))),
+      twins.length > 1 && question(words.manyExist(twins.length),
+        button(words.skipAll, () => choose(twins, 'skip')), button(words.addAll, () => choose(twins, 'add'))),
+      updates.length > 1 && question(words.manyChanged(updates.length),
+        button(words.replaceAll, () => replaceAll(updates)), button(words.addAll, () => choose(updates, 'add'))),
     ].filter(Boolean));
     saveLine.hidden = !open.length;
     const ready = list.filter((one) => one.ready).map(({ draft }) => draft.order);
@@ -212,7 +216,7 @@ export function pasteSheet(app, kept = {}) {
     const { order, doubts } = draft;
     const name = order.buyer || words.noName;
     if (draft.choice === 'skip') {
-      return el('li', { class: 'card skipped' }, el('p', {}, words.skipped(name)), button(words.putBack, () => change(draft, { ...draft, choice: null }), 'link'));
+      return el('li', { class: 'card skipped', 'data-id': order.id }, el('p', {}, words.skipped(name)), button(words.putBack, () => change(draft, { ...draft, choice: null }), 'link'));
     }
     const unsure = (text) => el('span', { class: 'doubt' }, text);
     const unitOf = (item) => menuOf(item.menuId)?.unit ?? '';
@@ -220,7 +224,7 @@ export function pasteSheet(app, kept = {}) {
     const day = order.pickDate && shortDate(dayFromDate(order.pickDate));
     const lacks = missing.filter((kind) => !(kind in words.fields));
     const isRead = order.note && order.note === draft.readNote;
-    return el('li', { class: `card${missing.length ? ' lacking' : ''}` },
+    return el('li', { class: `card${missing.length ? ' lacking' : ''}`, 'data-id': order.id },
       order.buyer ? el('p', {}, el('strong', {}, order.buyer), doubts.buyer && [' ', unsure(words.doubts.buyer)]) : missing.includes('name') && nameField(draft),
       fitting.markFor(order.id),
       el('ul', { class: 'card-items' }, order.items.map((item) => cardItem(draft, item, itemText(item)))),
@@ -233,9 +237,8 @@ export function pasteSheet(app, kept = {}) {
       draft.unknown.map((one) => unknownFood(draft, one)),
       lacks.map((kind) => el('p', { class: 'problem' }, words.lacks[kind] ?? problems[kind])),
       draft.choice === 'replace' && el('p', { class: 'quiet-text' }, words.replaces(replacedText(draft, itemText)), ' ', button(words.keepBoth, () => change(draft, apart(draft, app.newId)), 'link')),
-      twin && el('div', { class: 'ask' },
-        el('p', {}, old ? words.changed(name, day, old.items.map(itemText).join(', ')) : words.exists[twin]([name, order.items.map(itemText).join(', '), day].join(', '))),
-        el('div', { class: 'actions' }, old && button(words.replace, () => change(draft, replacing(draft, old))), button(words.addAnyway, () => change(draft, { ...draft, choice: 'add' })), button(words.skip, () => change(draft, { ...draft, choice: 'skip' })))),
+      twin && question(old ? words.changed(name, day, old.items.map(itemText).join(', ')) : words.exists[twin]([name, order.items.map(itemText).join(', '), day].join(', ')),
+        old && button(words.replace, () => change(draft, replacing(draft, old))), button(words.addAnyway, () => change(draft, { ...draft, choice: 'add' })), button(words.skip, () => change(draft, { ...draft, choice: 'skip' }))),
       el('div', { class: 'card-actions' }, button(words.fix, () => fix(draft), 'link'), !twin && button(words.skip, () => skip(draft), 'link'),
         draft.source && drafts.length > 1 && el('details', { class: 'more' }, el('summary', {}, words.source), el('p', { class: 'source' }, draft.source))));
   }
@@ -262,12 +265,12 @@ export function pasteSheet(app, kept = {}) {
     const take = (menuId) => settle(withMenu(drafts, one.name, menuOf(menuId), app.newId));
     const maybe = one.maybe && menuOf(one.maybe);
     if (maybe) {
-      return el('div', { class: 'ask' }, el('p', {}, words.maybe(`${name} (${one.units})`, maybe.name)),
-        el('div', { class: 'actions' }, button(words.isMeant, () => take(maybe.id)), button(words.isNotMeant, () => settle(notMeant(drafts, one.name)))));
+      return question(words.maybe(`${name} (${one.units})`, maybe.name),
+        button(words.isMeant, () => take(maybe.id)), button(words.isNotMeant, () => settle(notMeant(drafts, one.name))));
     }
     const add = () => menuForm(app, take, { called: name });
-    return el('div', { class: 'ask' }, el('p', {}, words.unknown(`${name} (${one.units})`)),
-      el('div', { class: 'actions' }, button(words.addMenu, add), button(words.drop, () => change(draft, { ...draft, unknown: draft.unknown.filter((other) => other !== one) }))));
+    return question(words.unknown(`${name} (${one.units})`),
+      button(words.addMenu, add), button(words.drop, () => change(draft, { ...draft, unknown: draft.unknown.filter((other) => other !== one) })));
   }
 
   function fix(draft) {

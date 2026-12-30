@@ -1,6 +1,6 @@
 // S7, the kitchen: a page of places to go, each with an address of its own (#kitchen/menus), so the back gesture works.
 import { dayOf } from '../dates.js';
-import { button, el, openSheet } from '../dom.js';
+import { button, el, keepingFocus, nextQuestion, openSheet } from '../dom.js';
 import { plainMenu } from '../examples.js';
 import { examplesLeft } from '../menus.js';
 import { rupiah } from '../money.js';
@@ -36,7 +36,10 @@ export function kitchenScreen(root, app) {
   root.replaceChildren(home, ...Object.values(pages).map(({ node }) => node));
   let open = null;
 
-  function refresh(page) {
+  /** Drawn anew too when a schedule is ready, a moment after a menu or a tool was saved. */
+  const refresh = (page) => keepingFocus(root, () => draw(page), () => nextQuestion(root, 'kitchen'));
+
+  function draw(page) {
     open = Object.hasOwn(pages, page) ? pages[page] : null;
     home.hidden = Boolean(open);
     for (const one of Object.values(pages)) one.node.hidden = one !== open;
@@ -85,7 +88,7 @@ function menusPage(app) {
         ].filter(Boolean);
     const { price, varies } = lowestPrice(menu);
     const choices = choicesOf(menu).map(({ name }) => name);
-    return el('li', {}, el('button', { type: 'button', class: 'order', onclick: () => menuEditor(app, menu) },
+    return el('li', { 'data-id': menu.id }, el('button', { type: 'button', class: 'order', onclick: () => menuEditor(app, menu) },
       el('strong', { class: 'who' }, menu.name),
       el('span', { class: 'state' }, menu.isExample && el('span', {}, orderWords.example), el('span', {}, !price ? words.noPrice : varies ? variantWords.from(rupiah(price)) : rupiah(price))),
       el('span', { class: 'what' }, parts.join(', ')),

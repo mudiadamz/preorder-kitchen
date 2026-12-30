@@ -1,6 +1,6 @@
 // S8, the money of one order: what came in, what is left, the bill, and what becomes of it when the order is cancelled.
 import { dayOf, shortDate } from '../dates.js';
-import { button, el, moneyLine, openSheet, toast } from '../dom.js';
+import { button, el, moneyLine, openSheet, question, toast } from '../dom.js';
 import { rupiah } from '../money.js';
 import { isPartPaid, leftOf, overOf, paidOf, paymentOf, phoneForLink, totalOf, undecidedOf, withoutPayment } from '../orders.js';
 import { billText } from '../texts.js';
@@ -37,10 +37,7 @@ function drop(app, order, entry) {
   toast(gone.length > 1 ? words.droppedWithRefund : words.dropped, { label: common.undo, run: () => changePayments(app, order.id, (list) => [...list, ...gone].sort((a, b) => a.at - b.at)) });
 }
 
-const decide = (order, amount, run) => [
-  el('p', {}, words.ask(moneyName(order, amount))),
-  el('div', { class: 'actions' }, button(words.refund, () => run('refund')), button(words.forfeit, () => run('forfeit'))),
-];
+const decide = (order, amount, run) => question(words.ask(moneyName(order, amount)), button(words.refund, () => run('refund')), button(words.forfeit, () => run('forfeit')));
 
 export const canPay = (order) => order.status !== 'cancelled' && order.status !== 'waiting' && (leftOf(order) > 0 || totalOf(order) <= 0);
 
@@ -80,9 +77,8 @@ export function moneyPart(app, order, close, isMain) {
     total > 0 && line(orderWords.total, `${rupiah(total)}${!isOff && paid === total ? `, ${orderWords.paid}` : ''}`),
     paid > 0 && (left > 0 || isOff || total <= 0) && line(orderWords.paidIn, rupiah(paid)),
     paid > 0 && left > 0 && line(orderWords.left, rupiah(left)),
-    over > 0 && el('div', { class: 'ask' }, el('p', {}, words.over(rupiah(over))),
-      el('div', { class: 'actions' }, button(words.overBack, then(() => take(app, order, over, 'refund', words.isBack(rupiah(over))))))),
-    undecided > 0 && el('div', { class: 'ask' }, decide(order, undecided, then((kind) => take(app, order, undecided, kind, words.decided[kind](moneyName(order, undecided)))))),
+    over > 0 && question(words.over(rupiah(over)), button(words.overBack, then(() => take(app, order, over, 'refund', words.isBack(rupiah(over)))))),
+    undecided > 0 && decide(order, undecided, then((kind) => take(app, order, undecided, kind, words.decided[kind](moneyName(order, undecided))))),
     history,
     canPay(order) && payForm(),
   ].filter(Boolean);

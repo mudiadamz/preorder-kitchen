@@ -136,6 +136,38 @@ test('a list drawn anew keeps the focus on the same row, and goes on to what com
   assert.equal(drawn([rina, budi], rina, [rina]), rina, 'what was not drawn anew keeps it');
 });
 
+test('a sheet that closes gives the focus back to the same row, also when the list was drawn anew behind it', async () => {
+  const { comeBackTo } = await import('../src/dom.js');
+  const nodeOf = (tagName, textContent, id) => ({
+    tagName, textContent, getAttribute: () => null, setAttribute() {}, closest: (selector) => (selector === '[data-id]' && id ? { getAttribute: () => id } : null), focus() { document.activeElement = this; },
+  });
+  const [body, title, sheetTitle] = [nodeOf('BODY', ''), nodeOf('H1', 'Order'), nodeOf('H2', 'Tempel chat')];
+  const [rina, budi, fix] = [nodeOf('BUTTON', 'Rina 2 toples', 'rina'), nodeOf('BUTTON', 'Budi', 'budi'), nodeOf('BUTTON', 'Betulin', 'budi')];
+  const partOf = (nodes, heading, hidden = false) => ({ hidden, querySelectorAll: () => nodes, querySelector: (tag) => (heading.tagName.toLowerCase() === tag ? heading : null) });
+  const back = (place, { at = body, sheets = [] } = {}) => {
+    globalThis.document = {
+      body, activeElement: at, querySelectorAll: () => sheets,
+      querySelector: () => ({ children: [partOf([budi], nodeOf('H1', 'Jadwal'), true), partOf([rina, budi], title)] }),
+    };
+    comeBackTo(place);
+    return document.activeElement;
+  };
+  assert.equal(back('BUTTON budi'), budi, 'the row of that order, whatever it says now');
+  assert.equal(back('BUTTON gone'), title, 'that row is gone: the title of the open screen');
+  assert.equal(back('BUTTON budi', { at: rina }), rina, 'the browser or the next sheet has given it a place');
+  assert.equal(back('BUTTON budi', { sheets: [partOf([fix], sheetTitle)] }), fix, 'a sheet below comes before the screen');
+  assert.equal(back(null, { sheets: [partOf([fix], sheetTitle)] }), sheetTitle, 'and has a title of its own');
+  const gone = { ...rina, closest: () => ({}) };
+  assert.equal(back(null, { at: gone }), title, 'the button of a message that has just gone');
+});
+
+test('whatever is asked with buttons is a group named by its question', () => {
+  for (const name of readdirSync(new URL('../src/screens/', import.meta.url))) {
+    const source = readFileSync(new URL(`../src/screens/${name}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /el\('div', \{ class: 'ask' \}/, `${name}: use question() of dom.js`);
+  }
+});
+
 test('no screen writes an empty yes, and a button that is only a sign has a name', () => {
   const files = [...readdirSync(new URL('../src/screens/', import.meta.url)).map((name) => `src/screens/${name}`), 'src/app.js', 'src/dom.js'];
   for (const name of files) {

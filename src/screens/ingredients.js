@@ -120,7 +120,7 @@ export function ingredientsPage(app) {
       stock > 0 && words.has(quantityText(stock, base)),
       users.length > 0 && toolWords.usedBy(users.slice(0, NAMED), Math.max(0, users.length - NAMED)).toLowerCase().replace(users[0].toLowerCase(), users[0]),
     ].filter(Boolean).join(', ');
-    return el('li', {}, el('button', { type: 'button', class: 'order', onclick: () => ingredientEditor(app, ingredient) },
+    return el('li', { 'data-id': ingredient.id }, el('button', { type: 'button', class: 'order', onclick: () => ingredientEditor(app, ingredient) },
       el('strong', { class: 'who' }, ingredient.name),
       el('span', { class: 'state' }, packPrice ? rupiah(packPrice) : menuWords.noPrice),
       el('span', { class: 'what' }, what)));

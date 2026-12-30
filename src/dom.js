@@ -36,6 +36,15 @@ const placeOf = (node) => {
   return name && `${node.tagName} ${name}`; // without a name there is no telling it from another
 };
 
+const likeIt = (root, place) => (place ? [...root.querySelectorAll('button, input, select, summary')].find((node) => !node.disabled && placeOf(node) === place) : undefined);
+
+/** The title of a screen or a sheet, ready to take the focus. */
+function titleOf(root) {
+  const title = root?.querySelector('h1') ?? root?.querySelector('h2');
+  title?.setAttribute('tabindex', '-1');
+  return title;
+}
+
 /**
  * Draws a part of the page anew without throwing her back to its top: the focus goes to the same button or box as
  * before (in a row with data-id: the one of that row), or to what otherwise() gives when that is gone.
@@ -45,15 +54,21 @@ export function keepingFocus(root, draw, otherwise) {
   const place = had && root.contains(had) ? placeOf(had) : null;
   draw();
   if (place === null || root.contains(document.activeElement)) return;
-  const same = place && [...root.querySelectorAll('button, input, select, summary')].find((node) => !node.disabled && placeOf(node) === place);
-  (same || otherwise())?.focus({ preventScroll: true });
+  (likeIt(root, place) ?? otherwise())?.focus({ preventScroll: true });
 }
 
-/** Where she goes on after an answer: the next question in this part of the page, or else the title of the screen. */
-export function nextQuestion(root, tab) {
-  const title = document.querySelector(`#${tab} h1`);
-  title?.setAttribute('tabindex', '-1');
-  return root.querySelector('.ask button') ?? title;
+/** Where she goes on after an answer: the next question in this part of the page, or else the title of the screen (in a sheet: no tab). */
+export const nextQuestion = (root, tab) => root.querySelector('.ask button') ?? titleOf(tab ? document.querySelector(`#${tab}`) : root);
+
+/**
+ * What had the focus is gone (a sheet closed, a message went): back to the same button of the sheet or screen that is
+ * on top now, or to its title. A browser does this by itself only while that very button is still on the page.
+ */
+export function comeBackTo(place) {
+  const at = document.activeElement;
+  if (at && at !== document.body && !at.closest('#toast[hidden]')) return;
+  const root = [...document.querySelectorAll('dialog[open]')].at(-1) ?? [...document.querySelector('main').children].find((one) => !one.hidden);
+  (likeIt(root, place) ?? titleOf(root))?.focus({ preventScroll: true });
 }
 
 /** A question with its answers. A screen reader says the question on the way to them: "Udah" alone tells nothing. */
@@ -125,11 +140,17 @@ export function timeSelect({ value, label, id, onchange }) {
 /** A sheet from the bottom; the back gesture and Escape close it. stays: a tap beside it does not, something is being written. */
 export function openSheet(title, content, closeLabel, { stays = false, onclose } = {}) {
   const id = newId('sheet');
+  const from = document.activeElement;
+  const place = from && from !== document.body ? placeOf(from) : null; // none: she did not come by a button that has the focus
   const sheet = el('dialog', { class: 'sheet', 'aria-labelledby': id },
     el('header', {}, el('h2', { id }, title), button(closeLabel, () => sheet.close(), 'quiet')),
     content);
   if (!stays) sheet.addEventListener('click', (event) => event.target === sheet && sheet.close());
-  sheet.addEventListener('close', () => { sheet.remove(); onclose?.(); });
+  sheet.addEventListener('close', () => {
+    sheet.remove();
+    onclose?.();
+    if (place !== null) comeBackTo(place);
+  });
   document.body.append(sheet);
   sheet.showModal();
   return sheet;
@@ -152,7 +173,7 @@ export function toast(text, action) {
     if (action && box.contains(document.activeElement)) closing = setTimeout(hideLater, 1000);
     else hide();
   };
-  box.replaceChildren(el('span', {}, text), ...(action ? [button(action.label, () => { hide(); action.run(); })] : []));
+  box.replaceChildren(el('span', {}, text), ...(action ? [button(action.label, () => { hide(); action.run(); comeBackTo(null); })] : []));
   box.hidden = false;
   closing = setTimeout(hideLater, action ? UNDO_TIME : 3000);
 }

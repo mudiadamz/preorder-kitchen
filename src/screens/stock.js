@@ -22,7 +22,7 @@ export function stockView(app) {
   const node = el('div', { class: 'menus' });
   let isOpen = false;
 
-  const row = (ingredient) => el('li', {}, el('button', { type: 'button', class: 'order', onclick: () => ingredientEditor(app, ingredient) },
+  const row = (ingredient) => el('li', { 'data-id': ingredient.id }, el('button', { type: 'button', class: 'order', onclick: () => ingredientEditor(app, ingredient) },
     el('strong', { class: 'who' }, ingredient.name), ' ',
     el('strong', { class: 'state' }, ingredient.stock > 0 ? quantityText(ingredient.stock, ingredient.base) : words.none)));
 

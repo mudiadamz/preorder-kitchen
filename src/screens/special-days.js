@@ -47,7 +47,7 @@ export function specialDaysPage(app) {
   function refresh() {
     const groups = specialDays(data.settings, dayOf(clock.now()));
     none.hidden = groups.length > 0;
-    list.replaceChildren(...groups.map((group) => el('li', {}, el('button', { type: 'button', class: 'order', onclick: () => specialDayEditor(app, group) },
+    list.replaceChildren(...groups.map((group) => el('li', { 'data-id': `from ${group.from}` }, el('button', { type: 'button', class: 'order', onclick: () => specialDayEditor(app, group) },
       el('strong', { class: 'who' }, rangeText(group)), el('span', { class: 'what' }, group.text)))));
   }
   return { node, refresh };
@@ -58,6 +58,7 @@ export function dayLink(app, day) {
   if (day - dayOf(app.clock.now()) >= HORIZON_DAYS) return null;
   const text = specialText(app.data.settings, day);
   const node = button(text ? words.isSpecial(text) : words.ask, () => specialDayEditor(app, { from: day }), 'link');
+  node.setAttribute('data-id', `day ${day}`);
   node.setAttribute('aria-label', `${shortDate(day)}: ${node.textContent}`);
   return node;
 }

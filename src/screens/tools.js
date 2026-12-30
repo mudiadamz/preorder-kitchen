@@ -34,13 +34,13 @@ export function toolsPage(app) {
     el('h3', {}, words.hours), restNote, days, el('p', {}, el('a', { class: 'back', href: '#kitchen/days' }, dayWords.title)),
     el('h3', {}, words.others), numbers);
 
-  const row = (name, state, what, onclick) => el('li', {}, el('button', { type: 'button', class: 'order', onclick },
+  const row = (id, name, state, what, onclick) => el('li', { 'data-id': id }, el('button', { type: 'button', class: 'order', onclick },
     el('strong', { class: 'who' }, name), el('span', { class: 'state' }, state), what && el('span', { class: 'what' }, what)));
 
   function toolRow(tool) {
     const users = usersOf(tool.id, data.menus).map((menu) => menu.name);
     const used = users.length ? words.usedBy(users.slice(0, NAMED), Math.max(0, users.length - NAMED)) : words.unused;
-    return row(tool.name, words.holds(tool.trays, tool.count), used, () => toolEditor(app, tool));
+    return row(tool.id, tool.name, words.holds(tool.trays, tool.count), used, () => toolEditor(app, tool));
   }
 
   /** One more of the same is a count; anything else is a tool of its own. */
@@ -87,7 +87,7 @@ export function toolsPage(app) {
     const open = settings.week.find((day) => day.open);
     restNote.textContent = [even && open && words.sameRest(breakText(open)), words.tapDay].filter(Boolean).join(' ');
     days.replaceChildren(...settings.week.map((day, weekday) =>
-      row(dayNames[weekday].long, dayText(day), !even && day.open && breakText(day), () => dayEditor(app, weekday))));
+      row(`weekday ${weekday}`, dayNames[weekday].long, dayText(day), !even && day.open && breakText(day), () => dayEditor(app, weekday))));
     // S1 changes the same numbers, so they are read anew; but never under her fingers, when a schedule comes in.
     if (!numbers.contains(document.activeElement)) drawNumbers();
   }

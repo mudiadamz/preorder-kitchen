@@ -1,6 +1,6 @@
 // S6: what to buy for the work up to a day, in whole packs, with what the sum leaves out said in so many words.
 import { dayOf, shortDate } from '../dates.js';
-import { UNDO_TIME, button, el, hideToast, newId, toast } from '../dom.js';
+import { UNDO_TIME, button, el, hideToast, keepingFocus, newId, nextQuestion, toast } from '../dom.js';
 import { rupiah } from '../money.js';
 import { numberText, packText, quantityText } from '../quantities.js';
 import { shoppingOf } from '../shopping.js';
@@ -133,7 +133,8 @@ export function shoppingScreen(root, app) {
 
   const lacksRecipe = (id) => {
     const menu = data.menus.find((one) => one.id === id);
-    return el('div', { class: 'ask' }, el('p', {}, words.noRecipe(menu.name)), button(words.fillRecipe, () => menuEditor(app, menu, { showRecipe: true }), 'link'));
+    const said = newId('recipe');
+    return el('div', { class: 'ask', role: 'group', 'aria-labelledby': said }, el('p', { id: said }, words.noRecipe(menu.name)), button(words.fillRecipe, () => menuEditor(app, menu, { showRecipe: true }), 'link'));
   };
 
   const doughLine = (dough) => {
@@ -142,7 +143,9 @@ export function shoppingScreen(root, app) {
     return el('li', {}, words.dough(shortDate(dough.day), numberText(dough.toMix), menu.name), left && `, ${left}`);
   };
 
-  function refresh() {
+  const refresh = () => keepingFocus(root, draw, () => nextQuestion(root, 'shopping'));
+
+  function draw() {
     app.settleStock(); // by the same clock as the list
     names.forEach((name, index) => views[index].setAttribute('aria-pressed', String(name === view)));
     for (const node of [top, extras, below]) node.hidden = view !== 'list';
