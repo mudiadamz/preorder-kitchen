@@ -96,7 +96,7 @@ export function cancelOrder(app, order) {
   function cancel(kind) {
     const entry = kind && paymentOf(paid, app.clock.now(), kind);
     app.updateOrder(order.id, { status: 'cancelled', payments: entry ? [...order.payments, entry] : order.payments });
-    toast([orderWords.cancelledNow(name), kind && words.decided[kind](moneyName(order, paid))].filter(Boolean).join(' '), { label: common.undo, run() {
+    toast([orderWords.cancelledNow(name), kind && words.decided[kind](moneyName(order, paid))].filter(Boolean).join(' '), { label: orderWords.backOn, run() {
       const now = app.data.orders.find((one) => one.id === order.id);
       if (now) app.updateOrder(order.id, { status: order.status, payments: now.payments.filter((one) => one !== entry) });
     } });

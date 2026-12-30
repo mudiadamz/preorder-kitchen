@@ -102,7 +102,7 @@ test('dough that rests for the night is made the day before', () => {
 test('dough that is ready at night and too old by the morning: says what to change', () => {
   const problem = (more, pickup = THU16) => problemWith(kitchen({ menus: [{ ...dough, ...more }] }), order([['dough', 2]], pickup), MON8);
   assert.deepEqual(problem({ chill: 480 }), { kind: 'rest', name: 'Roti', wait: 120 });
-  assert.match(problemText(problem({ chill: 480 })), /^Adonan Roti selesai didiamkan waktu dapurmu tutup, padahal cuma boleh nunggu 2 jam\./);
+  assert.match(problemText(problem({ chill: 480 })), /^Adonan Roti selesai didiemin waktu dapurmu tutup, padahal cuma boleh nunggu 2 jam\./);
   for (const fine of [{ chill: 0 }, { chill: 360 }, { chill: 480, doughWait: 1440 }, { chill: 960 }, { chill: 1440 }, { chill: 480, toolId: null, bake: 0 }]) {
     assert.equal(problem(fine), null, JSON.stringify(fine));
   }

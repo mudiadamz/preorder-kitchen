@@ -104,9 +104,9 @@ test('the buyer reads what is sure, never overtime, and is asked when nothing is
   const hours = { kind: 'hours', extra: 60, days: {}, say: 'fits' };
   const sorry = 'Halo Kak Rina, maaf banget, order 12 toples Nastar buat Rabu 30 Des jam 16.00 nggak keburu.';
   assert.equal(sorryFor({ ...asked, suggestions: [time, amount, date, hours, { kind: 'atMost', units: 9, say: 'tight' }] }),
-    `${sorry} Yang masih bisa: jamnya mundur jadi 18.00 di hari yang sama, 7 toples Nastar dulu di jam semula, atau semuanya hari Kamis 31 Des jam 16.00. Kakak mau yang mana?`);
+    `${sorry} Yang masih bisa: jamnya mundur jadi 18.00 di hari yang sama, 7 toples Nastar dulu di jam yang sama, atau semuanya hari Kamis 31 Des jam 16.00. Mau yang mana, Kak?`);
   assert.equal(sorryFor({ ...asked, suggestions: [{ ...time, say: 'tight' }, date] }), `${sorry} Yang masih bisa: semuanya hari Kamis 31 Des jam 16.00. Gimana, Kak?`);
-  assert.match(sorryFor({ ...asked, suggestions: [{ ...amount, say: 'tight' }] }), /7 toples Nastar dulu di jam semula\. Gimana, Kak\?$/);
+  assert.match(sorryFor({ ...asked, suggestions: [{ ...amount, say: 'tight' }] }), /7 toples Nastar dulu di jam yang sama\. Gimana, Kak\?$/);
   assert.equal(sorryFor({ ...asked, buyer: '', suggestions: [hours] }), `${sorry.replace(' Rina', '')} Enaknya gimana ya, Kak?`);
 });
 
