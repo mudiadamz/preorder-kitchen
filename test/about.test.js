@@ -73,12 +73,12 @@ test('not counted: fridge, mixer and stove, as there is no such tool to add', ()
   assert.deepEqual(Object.keys(toolWords.kinds), ['oven', 'steamer']);
 });
 
-test('her data stays on the phone: no code sends anything, and the only other address is the WhatsApp link she taps', () => {
+test('her data stays on the phone: no code sends anything, and the only other addresses are links she taps, WhatsApp and who made it', () => {
   assert.ok(code.length > 60, `${code.length} files`);
   for (const name of code) {
     const text = read(name);
     assert.doesNotMatch(text, /\b(fetch|importScripts)\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|RTCPeerConnection|document\.cookie/, name);
-    for (const [address] of text.matchAll(/(?:https?|wss?):\/\/[^\s'"`]+/g)) assert.ok(address.startsWith('https://wa.me/'), `${name}: ${address}`);
+    for (const [address] of text.matchAll(/(?:https?|wss?):\/\/[^\s'"`]+/g)) assert.ok(address.startsWith('https://wa.me/') || address === 'https://admuiux.com/', `${name}: ${address}`);
   }
   assert.match(read('service-worker.js'), /url\.origin !== origin\) return;/, 'the part that works offline asks only its own address');
 });

@@ -111,6 +111,7 @@ export function fitScreen(root, app) {
       drawKitchen();
     }
     if (folded !== hasOwnOrders()) drawKitchen();
+    root.parentNode.querySelector('#intro')?.toggleAttribute('hidden', hasOwnOrders()); // what the app is for: she knows by now
     ask(true);
   }
 

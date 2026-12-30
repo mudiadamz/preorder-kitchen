@@ -26,7 +26,8 @@ export function aboutPage(app, back) {
         words.misread,
       ]),
       ...part(words.yourData, words.dataLines),
-      el('div', { class: 'actions' }, button(backupWords.save, () => saveBackup(app))));
+      el('div', { class: 'actions' }, button(backupWords.save, () => saveBackup(app))),
+      el('p', { class: 'quiet-text' }, words.madeBy, ' ', el('a', { class: 'link', href: 'https://admuiux.com/', target: '_blank', rel: 'noopener' }, 'admuiux.com')));
   }
   return { node, refresh };
 }

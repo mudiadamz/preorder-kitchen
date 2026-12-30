@@ -516,6 +516,7 @@ export const backup = {
 export const about = {
   title: 'Tentang',
   short: 'yang dihitung, datamu di mana',
+  madeBy: 'Dibuat oleh',
   counted: 'Yang dihitung',
   turns: (tools, swap) => `Giliran ${tools.map((kind) => ({ oven: 'oven', steamer: 'kukusan' })[kind]).join(' dan ')}${swap ? `, termasuk ${swap} menit keluar-masuk loyang` : ''}.`,
   hours: 'Jam kerja, istirahat, hari yang beda, dan berapa orang yang kerja.',

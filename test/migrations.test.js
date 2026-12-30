@@ -131,6 +131,24 @@ test('a phone with old data opens in a newer app: all of it is there, in her ord
   }
 });
 
+// Not a backup: the records themselves, as the first version that was online left them on a phone. Never made again either.
+test('the phone of a seller who tried the first online version opens as she left it, and she can go on', async () => {
+  const { version, stores } = JSON.parse(readFileSync(new URL('fixtures/phone-parts-3.json', import.meta.url), 'utf8'));
+  const phone = phoneStorage();
+  phone.databases.set('preorder-kitchen', { version, stores: new Map(Object.entries(stores).map(([name, { keyPath, records }]) => [name, { keyPath, records: new Map(records) }])) });
+  globalThis.indexedDB = phone;
+  const store = await openStore();
+  assert.ok(store.kept);
+  const now = await store.read();
+  const mine = now.orders.find((order) => !order.isExample);
+  assert.deepEqual([now.orders.length, mine.buyer, mine.pickDate, mine.items[0].units, totalOf(mine)], [4, 'Ibu Tester', '2026-12-31', 3, 225000]);
+  assert.equal(now.menus.find((menu) => menu.name === 'Brownies').price, 77000);
+  assert.equal(clashingOrders(now, MON8).size, 0);
+  assert.equal(await store.isBehind(), false); // that version did not count its writes yet
+  await store.write({ orders: [...now.orders, { ...mine, id: 'next', buyer: 'Rina' }] });
+  assert.deepEqual((await (await openStore()).read()).orders, [...now.orders, { ...mine, id: 'next', buyer: 'Rina' }]);
+});
+
 test('data that was set aside goes along, and trying another file still does not cost her the first', async () => {
   const mine = filled('example', MON8);
   const { stores: file } = readBackup(PARTS_3);

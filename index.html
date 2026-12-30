@@ -8,7 +8,6 @@
 <meta name="description" content="Aplikasi gratis buat yang open PO makanan. Tempel chat pesanan jadi rekap orderan, cek muat nggak di oven dan jam kerjamu, dan mulai bikin kapan.">
 <meta name="author" content="Adam Mudianto">
 <link rel="canonical" href="https://dapur.admuiux.com/">
-<meta name="robots" content="noindex">
 <meta name="theme-color" content="#fff8ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1d1713" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
@@ -54,7 +53,7 @@ addEventListener('beforeinstallprompt', function (event) {
 <script type="module" src="src/app.js" onerror="document.getElementById('failed').hidden = false"></script>
 </head>
 <body>
-<header class="top"><p class="brand">Dapur PO</p><p class="building">Masih dibangun. Tetap catat di bukumu juga, ya.</p></header>
+<header class="top"><p class="brand">Dapur PO</p></header>
 <div id="failed" role="alert" hidden>
   <p>Halamannya belum kebuka semua. Cek internetmu, lalu coba lagi. Ini nggak ngehapus order yang udah kamu simpan.</p>
   <button type="button" class="main" onclick="location.reload()">Coba lagi</button>
@@ -62,7 +61,7 @@ addEventListener('beforeinstallprompt', function (event) {
 <div id="notice" role="status"></div>
 <div id="change" role="status"></div>
 <main>
-  <section id="fit"><h1>Ordernya muat nggak?</h1><div id="fit-content"><p class="quiet-text">Lagi ngitung...</p></div></section>
+  <section id="fit"><h1>Ordernya muat nggak?</h1><p id="intro" class="quiet-text">Buat yang open PO makanan. Catat pesanan, rekap orderan, daftar belanja, sampai jadwal bikin.</p><div id="fit-content"><p class="quiet-text">Lagi ngitung...</p></div></section>
   <section id="orders" hidden><h1>Order</h1><div id="orders-content"><p class="quiet-text">Sebentar, lagi dibuka...</p></div></section>
   <section id="schedule" hidden><h1>Jadwal</h1><div id="schedule-content"><p class="quiet-text">Sebentar, lagi dibuka...</p></div></section>
   <section id="shopping" hidden><h1>Belanja</h1><div id="shopping-content"><p class="quiet-text">Sebentar, lagi dibuka...</p></div></section>

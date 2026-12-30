@@ -20,6 +20,12 @@ test('the title and the description are whole in a search result', () => {
   assert.ok(meta('description').length >= 70 && meta('description').length <= 160, `${meta('description').length}`);
 });
 
+test('the app is open to everyone: it may be found, says what it is for before any script runs, and no longer calls itself unfinished', () => {
+  assert.doesNotMatch(page + read('vercel.json'), /noindex|X-Robots-Tag/i);
+  assert.match(page, /<section id="fit"><h1>[^<]+<\/h1><p id="intro"[^>]*>Buat yang open PO makanan\. [^<]+<\/p>/);
+  for (const text of [page, readme, read('src/words.js')]) assert.doesNotMatch(text, /masih dibangun|versi percobaan/i);
+});
+
 test('the card of the link: one address, and a picture of the size it says', () => {
   assert.equal(/<link rel="canonical" href="([^"]*)">/.exec(page)[1], HOME);
   assert.equal(meta('og:url'), HOME);
