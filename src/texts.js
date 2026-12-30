@@ -3,8 +3,17 @@ import { clockText, dayFromDate, longDate } from './dates.js';
 import { rupiah } from './money.js';
 
 const day = (date) => longDate(dayFromDate(date));
+// What a buyer may be called already, and what she is called in the rest of the text.
+const TITLES = {
+  bu: 'Bu', ibu: 'Bu', bun: 'Bun', bunda: 'Bun', pak: 'Pak', bapak: 'Pak', kak: 'Kak', kakak: 'Kak', mbak: 'Mbak', mba: 'Mbak', mas: 'Mas',
+  bang: 'Bang', abang: 'Bang', tante: 'Tante', om: 'Om', ci: 'Ci', cici: 'Ci', cik: 'Cik', ko: 'Ko', koko: 'Ko', koh: 'Koh',
+  teh: 'Teh', teteh: 'Teh', kang: 'Kang', bude: 'Bude', pakde: 'Pakde',
+};
+const titleOf = (buyer) => TITLES[/^(\S+?)\.?\s/.exec(buyer)?.[1].toLowerCase()];
 /** "Halo Kak Rina", but "Halo Bu Sari": who is called something already is not called Kak on top of it. */
-const hello = (buyer) => (/^(bu|ibu|pak|bapak|kak|mbak|mba|mas|bang|tante|om|ci|cici|ko|koh)\s/i.test(buyer) ? `Halo ${buyer}` : `Halo Kak${buyer ? ` ${buyer}` : ''}`);
+const hello = (buyer) => (titleOf(buyer) ? `Halo ${buyer}` : `Halo Kak${buyer ? ` ${buyer}` : ''}`);
+/** The same word further on: "Halo Bu Sari ... Mau yang mana, Bu?" */
+const called = (buyer) => titleOf(buyer) ?? 'Kak';
 
 /** what: "12 toples Nastar"; amountOf gives the same words for another amount. */
 export function replyFor({ say, what, pickDate, pickMinute, suggestions = [], amountOf }) {
@@ -26,13 +35,13 @@ export function sorryFor({ buyer, what, pickDate, pickMinute, suggestions = [], 
   const sure = useful.filter((one) => one.say === 'fits');
   const options = (sure.length ? sure : useful).map((one) => ({
     time: () => `jamnya mundur jadi ${clockText(one.pickMinute)} di hari yang sama`,
-    amount: () => `${amountOf(one.units)} dulu di jam semula`,
+    amount: () => `${amountOf(one.units)} dulu di jam yang sama`,
     date: () => `semuanya hari ${day(one.pickDate)} jam ${clockText(pickMinute)}`,
   })[one.kind]());
   const sorry = `${hello(buyer)}, maaf banget, order ${what} buat ${day(pickDate)} jam ${clockText(pickMinute)} nggak keburu.`;
-  if (!options.length) return `${sorry} Enaknya gimana ya, Kak?`;
+  if (!options.length) return `${sorry} Enaknya gimana ya, ${called(buyer)}?`;
   const list = options.length > 1 ? `${options.slice(0, -1).join(', ')}, atau ${options.at(-1)}` : options[0];
-  return `${sorry} Yang masih bisa: ${list}. ${options.length > 1 ? 'Kakak mau yang mana?' : 'Gimana, Kak?'}`;
+  return `${sorry} Yang masih bisa: ${list}. ${options.length > 1 ? `Mau yang mana, ${called(buyer)}?` : `Gimana, ${called(buyer)}?`}`;
 }
 
 export const soonestReply = ({ what, pickDate, pickMinute }) =>
@@ -60,7 +69,7 @@ export function billText({ buyer, items, pickDate, pickMinute, shippingFee, disc
 
 /** To a buyer whose place is held. Says no price: the total is in the bill. */
 export const downPaymentReminder = ({ buyer, what, pickDate }) =>
-  `${hello(buyer)}, order ${what} buat ${day(pickDate)} masih nunggu DP ya. Kalau udah transfer, kabarin aku ya Kak.`;
+  `${hello(buyer)}, order ${what} buat ${day(pickDate)} masih nunggu DP ya. Kalau udah transfer, kabarin aku ya ${called(buyer)}.`;
 
 /** What a day asks for, for herself or who helps her. items: "Nastar 22 toples"; no buyers, no prices. */
 export function dayRecap({ date, items, count, unsure }) {
