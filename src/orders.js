@@ -105,8 +105,10 @@ export function listed(orders, now) {
   return { days: [...days].map(([day, list]) => ({ day, orders: list })), past: past.reverse(), cancelled };
 }
 
-/** The hour has passed and she was not asked yet whether it was picked up. */
-export const toAskPickedUp = (orders, now) => orders.filter((order) => order.status === 'confirmed' && !order.askedPickedUp && pickupOf(order) <= now);
+/** Its day has passed and she was not asked yet whether it was picked up; the first to come first. Today's have their own tick. */
+export const toAskPickedUp = (orders, now) => orders
+  .filter((order) => order.status === 'confirmed' && !order.askedPickedUp && dayOf(pickupOf(order)) < dayOf(now))
+  .sort((a, b) => pickupOf(a) - pickupOf(b));
 
 /** Orders that hold their place for a down payment for two days or more, since the last reminder. */
 export const waitingLong = (orders, now) =>

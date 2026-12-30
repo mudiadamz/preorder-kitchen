@@ -122,11 +122,11 @@ export const filler = words(`ya yah yaa iya nya deh dah aja saja aj sih nih ini 
   tolong tlg bisa bs boleh bole kah ok oke okay sip siap makasih mksh makasi trims thanks thx tq terima terimakasih kasih please pls
   buat untuk utk bwt di ke pada pas nanti ntar yang yg kue jadi mohon atas list daftar po orderan pesanan pesenan pesananku totalnya
   total jumlah seharga harga harganya rp wkwk hehe hihi kalau kalo klo udah udh sudah sdh wr wb waalaikumsalam an nama namanya pemesan penerima
-  saya sy aku ak gue gw kami kita tanggal tgl jam hari dari dr sebanyak sejumlah adalah nambah tambah ada kan kok nerima ready stok
+  saya sy aku ak gue gw kami kita tanggal tgl jam hari dari dr sebanyak sejumlah adalah nambah tambah ada masih msh kan kok nerima ready stok
   sebelum sblm paling lambat maks sekitar kira-kira rencana rencananya mungkin berikut p eh ralat tapi tp maksudnya wa hp nohp telp telepon nomor nomer no
   pukul pkl jm waktu mulai open opo opre preorder pre up`);
-/** Filler that belongs to what comes after it: "yang kemarin". */
-export const keepsNext = words('yang yg');
+/** Filler that belongs to what comes after it: "yang kemarin", "masih panas". */
+export const keepsNext = words('yang yg masih msh');
 
 /** Never a name, though nothing else is known about them. */
 export const notNames = words(`kemarin kmrn biasa biasanya seperti kayak kaya manis asin gurih gosong renyah besar kecil gede sedang keju coklat cokelat

@@ -539,9 +539,9 @@ function findItems(nodes, tokens) {
       if (node.doubt) item.doubts.add('menu');
       last = node.menu;
     }
-    // "nastar, 2 toples": an amount alone goes to the menu before it that has none
+    // "nastar, 2 toples", "nastarnya masih ada? mau 4": an amount alone goes to the menu before it that has none
     const waiting = items.at(-1);
-    if (!groups.length && amounts.length === 1 && waiting && !waiting.hasAmount && said.every((token) => token.used || isBreak(token) || isFiller(token) || isInside(token, tokens, amounts[0]))) {
+    if (!groups.length && amounts.length === 1 && waiting && !waiting.hasAmount && said.every((token) => token.used || isBreak(token) || isFiller(token) || say.orderVerbs.has(token.key) || isInside(token, tokens, amounts[0]))) {
       Object.assign(waiting, { units: amounts[0].units, hasAmount: true });
       waiting.doubts.delete('units');
       if (amounts[0].doubt) waiting.doubts.add('units');

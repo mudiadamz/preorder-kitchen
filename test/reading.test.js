@@ -267,3 +267,14 @@ test('an amount before a bracket is all of what is in it; parts that do not add 
   };
   for (const [text, items] of Object.entries(cases)) assert.equal(brief(text, { menus }).items, items, text);
 });
+
+test('a question about a menu, and then how many: "masih ada? mau 4"', () => {
+  const read = (text) => readOrder(text, { menus: exampleMenus(), now: NOW });
+  for (const [text, units] of [['kak hampers isi 2 nya masih ada? mau 4 paket buat jumat jam 4 sore. Dewi', 4], ['nastar ada kak? mau 3 toples', 3], ['nastarnya masih? pesan 2 ya', 2]]) {
+    const { items, unread } = read(text);
+    assert.deepEqual([items.length, items[0].units, items[0].doubts, unread], [1, units, [], []], text);
+  }
+  const open = read('nastar masih ada kak?').items[0]; // nothing was asked for yet: one, and unsure
+  assert.deepEqual([open.units, open.doubts], [1, ['units']]);
+  assert.deepEqual(read('nastar 2, yang masih panas').unread, ['masih panas']);
+});

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readRupiah, shortRupiah } from '../src/money.js';
 import { listed, newOrder, nextNumber, paidOf, paymentsFor, phoneForLink, recapOf, toAskPickedUp, totalOf, waitingLong } from '../src/orders.js';
+import { stateOf } from '../src/screens/labels.js';
 import { inPlace, placed } from '../src/store.js';
 import { downPaymentReminder } from '../src/texts.js';
 import { orders as words } from '../src/words.js';
@@ -46,7 +47,7 @@ test('listed by date and hour; yesterday and what was cancelled stand apart', ()
   const { days, past, cancelled } = listed(list, MON8);
   assert.deepEqual(days.map(({ orders }) => orders.map((one) => one.id)), [['today'], ['early', 'late']]);
   assert.deepEqual([past.map((one) => one.id), cancelled.map((one) => one.id)], [['yesterday', 'older'], ['gone']]);
-  assert.deepEqual(toAskPickedUp(list, MON8).map((one) => one.id), ['today', 'older', 'yesterday']);
+  assert.deepEqual(toAskPickedUp(list, MON8).map((one) => one.id), ['older', 'yesterday']); // today's have a tick of their own
   assert.deepEqual(toAskPickedUp(list.map((one) => ({ ...one, askedPickedUp: true })), MON8), []);
 });
 
@@ -82,4 +83,17 @@ test('order numbers go on, and the reminder names the order and no price', () =>
   assert.equal(nextNumber([{ no: 4 }, { no: 2 }, {}]), 5);
   const text = downPaymentReminder({ buyer: 'Dewi', what: '4 loyang Brownies', pickDate: dateAt(3) });
   assert.equal(text, 'Halo Kak Dewi, order 4 loyang Brownies buat Kamis 31 Des masih nunggu DP ya. Kalau udah transfer, kabarin aku ya Kak.');
+});
+
+test('whether it was picked up is asked from the next day on, the first to come first', () => {
+  const list = [made('noon', 0, 12, []), made('morning', 0, 9, []), made('done', 0, 9, [], { status: 'done' }), made('tomorrow', 1, 9, [])];
+  const names = (now) => toAskPickedUp(list, now).map((one) => one.id);
+  assert.deepEqual([names(at(0, 23, 59)), names(at(1, 0))], [[], ['morning', 'noon']]);
+});
+
+test('what is brought to the buyer is not said to be picked up', () => {
+  const brought = made('budi', 2, 13, [item('nastar', 5)], { delivery: true, status: 'done' });
+  assert.equal(stateOf(brought), 'udah diantar, kurang 375rb');
+  assert.equal(stateOf({ ...brought, delivery: false }), 'udah diambil, kurang 375rb');
+  assert.equal(words.askPickedUp('Pak Budi', 'Rab 30 Des 13.00', true), 'Pak Budi, Rab 30 Des 13.00, udah diantar?');
 });

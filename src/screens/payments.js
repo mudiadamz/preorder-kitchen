@@ -23,6 +23,13 @@ function take(app, order, amount, kind, text) {
   toast(text, { label: common.undo, run: () => changePayments(app, order.id, (list) => withoutPayment(list, entry)) });
 }
 
+/** All that was left of it came in, as when the buyer pays at the door. */
+export function payRest(app, id) {
+  const order = app.data.orders.find((one) => one.id === id);
+  const left = order ? leftOf(order) : 0;
+  if (left > 0) take(app, order, left, 'pay', words.recorded(rupiah(left), labelOf(order), words.rest.none));
+}
+
 function drop(app, order, entry) {
   const rest = withoutPayment(order.payments, entry);
   const gone = order.payments.filter((one) => !rest.includes(one));

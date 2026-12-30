@@ -3,32 +3,34 @@ import { DAY, clockText, dayFromDate, dayOf, shortDate } from '../dates.js';
 import { button, el, moneyLine, openSheet, toast } from '../dom.js';
 import { exampleOrders } from '../examples.js';
 import { rupiah } from '../money.js';
-import { leftOf, listed, nextNumber, owedIn, paidOf, paymentsFor, phoneForLink, recapOf, toAskPickedUp, waitingLong, withoutForfeits } from '../orders.js';
+import { isOwing, leftOf, listed, nextNumber, owedIn, paidOf, paymentsFor, phoneForLink, recapOf, toAskPickedUp, waitingLong, withoutForfeits } from '../orders.js';
 import { SAFE, usesKitchen } from '../planner.js';
 import { clashingOrders } from '../progress.js';
 import { recapByMenu } from '../recap.js';
 import { dayRecap, downPaymentReminder, whatsappLink } from '../texts.js';
 import { recapInline, recapLine, unsureOf } from '../choices.js';
-import { common, late as lateWords, orders as words, paste as pasteWords, payments as paymentWords } from '../words.js';
+import { change as changeWords, common, late as lateWords, orders as words, paste as pasteWords, payments as paymentWords } from '../words.js';
 import { backupReminder } from './backup.js';
 import { calendarView } from './calendar.js';
 import { itemsLong, itemsShort, labelOf, stateOf, statusOf } from './labels.js';
 import { orderFinder } from './order-finder.js';
 import { orderForm } from './order-form.js';
 import { pasteSheet } from './paste.js';
-import { billSheet, canPay, cancelOrder, moneyPart } from './payments.js';
+import { billSheet, canPay, cancelOrder, moneyPart, payRest } from './payments.js';
 import { perItemView } from './per-item.js';
 import { shareSheet } from './share-sheet.js';
 import { dayLink } from './special-days.js';
 import { tooLateSheet } from './too-late.js';
 
 const dayText = (order) => shortDate(dayFromDate(order.pickDate));
+const NAMES = 3; // in one question about many
 const whenText = (order) => `${dayText(order)} ${clockText(order.pickMinute)}`;
 
 export function ordersScreen(root, app) {
   const { data, clock } = app;
   const opened = new Set(); // folded lists that she opened
   let asked = [];
+  let isOneByOne = false; // she wants to look at each of them
   let view = 'list';
   const finder = orderFinder(app, () => refresh());
   let clashes = new Set();
@@ -63,7 +65,7 @@ export function ordersScreen(root, app) {
       el('div', { class: 'actions' }, add, paste),
       orders.some((order) => order.isExample) && el('p', { class: 'example-line' }, words.examplesIn, ' ', button(words.removeExamples, () => app.removeExamples(), 'link')),
       backupReminder(app),
-      ...asked.map(askPickedUp),
+      ...(asked.length > 1 && !isOneByOne ? [askAllPickedUp()] : asked.map(askPickedUp)),
       ...waitingLong(orders, now).map((order) => askWaiting(order, now)),
       owingLine(orders),
     ].filter(Boolean));
@@ -98,6 +100,7 @@ export function ordersScreen(root, app) {
   function leave() {
     const ids = new Set(asked.map((order) => order.id));
     asked = [];
+    isOneByOne = false;
     if (ids.size) app.note(data.orders.map((order) => (ids.has(order.id) ? { ...order, askedPickedUp: true } : order)));
   }
 
@@ -131,7 +134,7 @@ export function ordersScreen(root, app) {
   function row(order, clashes, isToday, withDate = false) {
     const done = order.status === 'done';
     const tick = isToday && (done || order.status === 'confirmed') && el('label', { class: 'tick' },
-      el('input', { type: 'checkbox', checked: done, onchange: () => app.updateOrder(order.id, { status: done ? 'confirmed' : 'done', askedPickedUp: !done }) }), words.pickedUp);
+      el('input', { type: 'checkbox', checked: done, onchange: () => (done ? app.updateOrder(order.id, { status: 'confirmed', askedPickedUp: false }) : pickUp([order], false)) }), order.delivery ? words.isDelivered : words.pickedUp);
     return el('li', { class: clashes.has(order.id) ? 'clash' : '' },
       el('button', { type: 'button', class: 'order', onclick: () => orderSheet(app, order.id) },
         el('span', { class: 'when' }, withDate ? whenText(order) : clockText(order.pickMinute)),
@@ -140,10 +143,33 @@ export function ordersScreen(root, app) {
       tick);
   }
 
-  function askPickedUp(order) {
-    return el('div', { class: 'ask' }, el('p', {}, words.askPickedUp(labelOf(order), whenText(order))),
+  /** They have their food. The one that still owes can be paid off with one more tap; more of them wait under "Belum lunas". */
+  function pickUp(list, withUndo = true) {
+    const ids = new Set(list.map(({ id }) => id));
+    const owing = list.filter(isOwing);
+    const set = (from, fields) => app.setOrders(data.orders.map((order) => (ids.has(order.id) && order.status === from ? { ...order, ...fields } : order)));
+    set('confirmed', { status: 'done', askedPickedUp: true });
+    const undo = { label: common.undo, run: () => set('done', { status: 'confirmed', askedPickedUp: false }) };
+    if (list.length > 1) return toast(words.allPickedUp(list.length, owing.length), undo);
+    const [order] = list;
+    const said = words.pickedUpNow(labelOf(order), order.delivery);
+    if (owing.length) toast(`${said} ${paymentWords.stillOwes(rupiah(leftOf(order)))}`, { label: paymentWords.paidNow, run: () => payRest(app, order.id) });
+    else if (withUndo) toast(said, undo);
+  }
+
+  /** The morning after a pickup day: one question, not a screen of them. */
+  function askAllPickedUp() {
+    const names = changeWords.names(asked.slice(0, NAMES).map(labelOf), Math.max(0, asked.length - NAMES));
+    return el('div', { class: 'ask' }, el('p', {}, words.askAllPickedUp(asked.length, names)),
       el('div', { class: 'actions' },
-        button(words.yes, () => app.updateOrder(order.id, { status: 'done', askedPickedUp: true })),
+        button(words.yesAll, () => pickUp(asked)),
+        button(words.oneByOne, () => { isOneByOne = true; refresh(); })));
+  }
+
+  function askPickedUp(order) {
+    return el('div', { class: 'ask' }, el('p', {}, words.askPickedUp(labelOf(order), whenText(order), order.delivery)),
+      el('div', { class: 'actions' },
+        button(words.yes, () => pickUp([order])),
         button(words.notYet, () => orderForm(app, { id: order.id }))));
   }
 

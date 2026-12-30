@@ -14,7 +14,7 @@ export const itemsLong = (order, menus) =>
   byMenu(order.items).map((group) => groupText(group, menus.find((menu) => menu.id === group.menuId)?.unit)).join(', ');
 
 /** Where it stands, without its money; nothing to say of an order that is simply agreed. */
-export const statusOf = ({ status, holdsSlot }) => ({ cancelled: words.off, waiting: holdsSlot ? words.waiting : words.released, done: words.done })[status] ?? '';
+export const statusOf = ({ status, holdsSlot, delivery }) => ({ cancelled: words.off, waiting: holdsSlot ? words.waiting : words.released, done: delivery ? words.doneDelivered : words.done })[status] ?? '';
 
 export function stateOf(order) {
   const undecided = undecidedOf(order);
