@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { billText, downPaymentReminder, sorryFor } from '../src/texts.js';
-import { numbers } from '../src/words.js';
+import { numbers, orders } from '../src/words.js';
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const withoutComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
@@ -34,6 +34,11 @@ test('nothing is promised: what the app says is a sum of her own numbers', () =>
   assert.deepEqual(found(promises).filter((text) => !/bukan jaminan|belum pasti/i.test(text)), []);
   for (const say of ['fits', 'tight']) assert.match(numbers.closing[say], /dari angka yang kamu isi, bukan jaminan\.$/);
   assert.match(numbers.closing.no, /Mungkin ada susunan lain yang belum ketemu\.$/);
+});
+
+test('an order that still owes is never called "beres"', () => {
+  assert.equal(orders.allPickedUp(3, 1), '3 order udah sampai ke pembelinya, 1 belum lunas.');
+  assert.equal(orders.allPickedUp(2, 0), '2 order udah sampai ke pembelinya.');
 });
 
 test('a buyer keeps one name from the first word to the last', () => {

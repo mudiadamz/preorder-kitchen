@@ -341,7 +341,7 @@ export const orders = {
   yesAll: 'Udah semua',
   oneByOne: 'Cek satu-satu',
   pickedUpNow: (name, delivery) => `Order ${name} udah ${delivery ? 'diantar' : 'diambil'}.`,
-  allPickedUp: (count, owing) => `${count} order udah beres${owing ? `, ${owing} belum lunas` : ''}.`,
+  allPickedUp: (count, owing) => `${count} order udah sampai ke pembelinya${owing ? `, ${owing} belum lunas` : ''}.`,
   yes: 'Udah',
   notYet: 'Belum, ganti jamnya',
   waitsLong: (name, days) => `${name} udah ${days} hari nunggu DP.`,
