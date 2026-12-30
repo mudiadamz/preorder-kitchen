@@ -65,10 +65,9 @@ export function moneyPart(app, order, close, isMain) {
 
   const entryLine = (entry) => {
     const what = words.entries[entry.kind](rupiah(entry.amount));
-    return el('li', {}, el('span', {}, `${shortDate(dayOf(entry.at))}: ${what}`), button('\u00d7', then(() => drop(app, order, entry)), 'drop'));
+    return el('li', {}, el('span', {}, `${shortDate(dayOf(entry.at))}: ${what}`), el('button', { type: 'button', class: 'drop', 'aria-label': words.drop(what), onclick: then(() => drop(app, order, entry)) }, '\u00d7'));
   };
   const history = order.payments.length > 0 && el('details', { class: 'more' }, el('summary', {}, words.history(order.payments.length)), el('ul', { class: 'entries' }, order.payments.map(entryLine)));
-  history && history.querySelectorAll('.drop').forEach((node, index) => node.setAttribute('aria-label', words.drop(words.entries[order.payments[index].kind](rupiah(order.payments[index].amount)))));
 
   return [
     total > 0 && line(orderWords.total, `${rupiah(total)}${!isOff && paid === total ? `, ${orderWords.paid}` : ''}`),

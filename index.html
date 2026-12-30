@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="text-scale" content="scale">
 <title>Dapur PO: ordernya muat nggak?</title>
 <meta name="description" content="Buat yang jualan makanan sistem PO. Sebelum bilang bisa ke pembeli, cek dulu ordernya muat nggak di oven dan jam kerjamu, sekalian mulai bikinnya kapan.">
 <meta name="robots" content="noindex">
@@ -53,7 +54,7 @@ addEventListener('beforeinstallprompt', function (event) {
   <p>Halamannya belum kebuka semua. Cek internetmu, lalu coba lagi. Order yang udah kamu simpan nggak hilang.</p>
   <button type="button" class="main" onclick="location.reload()">Coba lagi</button>
 </div>
-<div id="notice"></div>
+<div id="notice" role="status"></div>
 <div id="change" role="status"></div>
 <main>
   <section id="fit"><h1>Ordernya muat nggak?</h1><div id="fit-content"><p class="quiet-text">Lagi ngitung...</p></div></section>

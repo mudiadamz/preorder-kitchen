@@ -63,7 +63,8 @@ export function listAnswer(app, { onanswer, onfirst }) {
 
   function draw() {
     node.hidden = !list.length;
-    node.toggleAttribute('aria-busy', !found && !failed);
+    if (found || failed) node.removeAttribute('aria-busy');
+    else node.setAttribute('aria-busy', 'true');
     node.className = `answer small ${found ? colour() : ''}`;
     node.replaceChildren(el('h3', {}, words.title), ...lines().map((text) => el('p', {}, text)));
     for (const [id, mark] of marks) drawMark(id, mark);

@@ -494,7 +494,7 @@ async function start() {
   if (store.kept) invitation.refresh();
   keep(data.orders);
 
-  function showTab() {
+  function showTab(event) {
     const [asked, inside = ''] = location.hash.slice(1).split('/');
     const current = TABS.includes(asked) ? asked : TABS[0];
     if (shown !== current) screens[shown]?.leave?.();
@@ -508,6 +508,11 @@ async function start() {
     }
     changed();
     scrollTo(0, 0);
+    if (!event) return; // just opened: nothing to tell yet
+    // A screen reader reads the title of what she came to, and Tab goes on from there, not from a link that is gone.
+    const title = screens[current].title?.() ?? document.querySelector(`#${current} h1`);
+    title.setAttribute('tabindex', '-1');
+    title.focus({ preventScroll: true });
   }
   addEventListener('hashchange', showTab);
   if (globalThis.early) removeEventListener('hashchange', globalThis.early.tab);

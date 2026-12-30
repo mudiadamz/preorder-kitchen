@@ -33,9 +33,10 @@ export function kitchenScreen(root, app) {
   const backup = backupScreen(backupBox, app);
   const pages = { menus: menusPage(app), tools: toolsPage(app), days: specialDaysPage(app), ingredients: ingredientsPage(app), bill: shopPage(app, words.back) };
   root.replaceChildren(home, ...Object.values(pages).map(({ node }) => node));
+  let open = null;
 
   function refresh(page) {
-    const open = Object.hasOwn(pages, page) ? pages[page] : null;
+    open = Object.hasOwn(pages, page) ? pages[page] : null;
     home.hidden = Boolean(open);
     for (const one of Object.values(pages)) one.node.hidden = one !== open;
     if (open) return open.refresh();
@@ -46,7 +47,8 @@ export function kitchenScreen(root, app) {
     shop.textContent = shopSummary(data.settings);
     backup.refresh();
   }
-  return { refresh };
+  /** The title of the page within this tab, or null on its first one. */
+  return { refresh, title: () => open?.node.querySelector('h2') };
 }
 
 const shown = (menus) => menus.filter((menu) => !menu.hidden);

@@ -6,11 +6,12 @@ import { fit, orderForm, problems } from './words.js';
 
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
+  if (tag === 'ul' || tag === 'ol') node.setAttribute('role', 'list'); // Safari does not call a list without bullets a list
   for (const [name, value] of Object.entries(props)) {
     if (value === undefined || value === null || value === false) continue;
     if (name.startsWith('on')) node.addEventListener(name.slice(2), value);
     else if (name === 'value' || name === 'selected' || name === 'disabled' || name === 'hidden') node[name] = value;
-    else node.setAttribute(name, value === true ? '' : value);
+    else node.setAttribute(name, value !== true ? value : name.startsWith('aria-') ? 'true' : '');
   }
   node.append(...children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false));
   return node;
@@ -21,13 +22,21 @@ export const button = (label, onclick, className = '') => el('button', { type: '
 let ids = 0;
 export const newId = (name) => `${name}-${++ids}`;
 
+/** What is wrong with a field stands under it and is read out; no text: nothing is. An empty aria-invalid would mean "fine". */
+export function sayWrong(input, problem, text) {
+  if (problem.textContent !== text) problem.textContent = text; // the same again is not read out at every letter
+  problem.hidden = !text;
+  if (text) input.setAttribute('aria-invalid', 'true');
+  else input.removeAttribute('aria-invalid');
+}
+
 /**
  * A line with a whole number in it: "Oven muat [2] loyang". onvalue gets the number, or null while it cannot be used;
  * then the reason stands under the field. optional: it may stay empty, onvalue gets undefined.
  */
 export function numberLine({ label, value, unit = '', low = 1, high = 999, hint, placeholder, optional = false, onvalue }) {
   const id = newId('number');
-  const problem = el('p', { class: 'problem', id: `${id}-problem`, hidden: true });
+  const problem = el('p', { class: 'problem', id: `${id}-problem`, role: 'alert', hidden: true });
   const input = el('input', { id, class: 'number', inputmode: 'numeric', autocomplete: 'off', placeholder, value: String(value), 'aria-describedby': `${id}-problem` });
   input.addEventListener('focus', () => input.select());
   input.addEventListener('input', () => {
@@ -35,9 +44,7 @@ export function numberLine({ label, value, unit = '', low = 1, high = 999, hint,
     const isLeft = optional && !text;
     const number = /^\d+$/.test(text) ? Number(text) : null;
     const wrong = isLeft ? '' : number === null ? problems.number : number < low || number > high ? problems.range(low, high) : '';
-    problem.textContent = wrong;
-    problem.hidden = !wrong;
-    input.toggleAttribute('aria-invalid', Boolean(wrong));
+    sayWrong(input, problem, wrong);
     onvalue(isLeft ? undefined : wrong ? null : number);
   });
   const line = el('div', { class: 'line' },
@@ -51,16 +58,14 @@ export function numberLine({ label, value, unit = '', low = 1, high = 999, hint,
 /** A line for money: "75.000", "75rb" and "75000" are the same, empty is nothing. onvalue gets null for what is no amount. */
 export function moneyLine({ label, value, onvalue }) {
   const id = newId('money');
-  const problem = el('p', { class: 'problem', id: `${id}-problem`, hidden: true });
+  const problem = el('p', { class: 'problem', id: `${id}-problem`, role: 'alert', hidden: true });
   const shownAs = (amount) => (amount ? rupiah(amount).replace('Rp', '') : '');
   const input = el('input', { id, class: 'money', inputmode: 'numeric', autocomplete: 'off', placeholder: '0', value: shownAs(value), 'aria-describedby': `${id}-problem` });
   input.addEventListener('focus', () => input.select());
   const read = () => (input.value.trim() ? readRupiah(input.value) : 0);
   input.addEventListener('input', () => {
     const amount = read();
-    problem.textContent = amount === null ? orderForm.money : '';
-    problem.hidden = amount !== null;
-    input.toggleAttribute('aria-invalid', amount === null);
+    sayWrong(input, problem, amount === null ? orderForm.money : '');
     onvalue(amount);
   });
   input.addEventListener('blur', () => { if (read() !== null) input.value = shownAs(read()); });
@@ -106,12 +111,16 @@ export function hideToast() {
 
 export const UNDO_TIME = 8000; // ms
 
-/** One message at a time, for 8 seconds, with something to tap when it can be undone. */
+/** One message at a time, for 8 seconds, with something to tap when it can be undone. It waits for who is on its button. */
 export function toast(text, action) {
   const box = document.querySelector('#toast');
   clearTimeout(closing);
   const hide = () => { box.hidden = true; };
+  const hideLater = () => {
+    if (action && box.contains(document.activeElement)) closing = setTimeout(hideLater, 1000);
+    else hide();
+  };
   box.replaceChildren(el('span', {}, text), ...(action ? [button(action.label, () => { hide(); action.run(); })] : []));
   box.hidden = false;
-  closing = setTimeout(hide, action ? UNDO_TIME : 3000);
+  closing = setTimeout(hideLater, action ? UNDO_TIME : 3000);
 }
