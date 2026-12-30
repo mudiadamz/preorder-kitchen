@@ -11,13 +11,15 @@ const saidIn = (code) => withoutComments(code).match(/'(?:[^'\\\n]|\\.)*'|`(?:[^
 const pageWords = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '').match(/content="[^"]*"|>[^<]+</g);
 const manifest = JSON.parse(read('manifest.webmanifest')); // its words stand on her home screen
 const installWords = [manifest.name, manifest.short_name, manifest.description, ...manifest.shortcuts.map((one) => one.name)];
-const said = [...saidIn(read('src/words.js')), ...saidIn(read('src/texts.js')), ...pageWords, ...installWords];
+const frontPage = read('README.md').split('## Buat developer')[0].split('\n').filter(Boolean); // what a seller reads before she tries it
+const said = [...saidIn(read('src/words.js')), ...saidIn(read('src/texts.js')), ...pageWords, ...installWords, ...frontPage];
 const found = (pattern) => said.filter((text) => pattern.test(text));
 
 test('the words are found at all', () => {
   assert.ok(said.length > 700, `${said.length}`);
   assert.equal(found(/Betulin dulu, ya/).length, 1);
   assert.equal(found(/Coba lagi/).length > 1, true);
+  assert.equal(found(/^## Yang kamu dapat$/).length, 1, 'the README too');
 });
 
 test('she is spoken to as at home, never as in a letter', () => {
@@ -31,7 +33,7 @@ test('nothing technical is said to her', () => {
 
 test('nothing is promised: what the app says is a sum of her own numbers', () => {
   const promises = /\b(jaminan|dijamin|pasti|selalu|100%|anti ?gagal|dijamin aman|nggak bakal|nggak mungkin|terbaik)\b/i;
-  assert.deepEqual(found(promises).filter((text) => !/bukan jaminan|belum pasti/i.test(text)), []);
+  assert.deepEqual(found(promises).filter((text) => !/bukan jaminan|belum pasti|nggak dijamin/i.test(text)), []);
   for (const say of ['fits', 'tight']) assert.match(numbers.closing[say], /dari angka yang kamu isi, bukan jaminan\.$/);
   assert.match(numbers.closing.no, /Mungkin ada susunan lain yang belum ketemu\.$/);
 });

@@ -12,13 +12,13 @@
 
 ## Pernah begini?
 
-Pembeli nanya, "Kak, Rabu bisa 40 toples?" Kamu jawab bisa. Malam sebelumnya baru ketahuan ovennya nggak ngejar.
+Pembeli nanya, "Kak, Rabu bisa 40 toples?" Kamu jawab bisa. Malam sebelumnya baru ketahuan nggak keburu.
 
-Dapur PO buat yang jualan makanan sistem PO dari rumah: kue kering, brownies, kue ulang tahun, hampers, frozen food. Isi ovenmu muat berapa loyang, jam kerjamu, dan lama bikinnya. Jawabannya keluar sebelum kamu balas chat.
+Dapur PO buat yang jualan makanan sistem PO dari rumah: kue kering, brownies, kue ulang tahun, hampers, frozen food. Kamu isi ovennya muat berapa loyang, jam kerjamu, dan lama bikinnya. Habis itu, tiap ada yang nanya, cek dulu baru balas.
 
 ## Yang kamu dapat
 
-- **Muat nggak?** MUAT, MEPET, atau NGGAK MUAT, lengkap sama jam mulainya. Order lain yang udah kamu terima ikut dihitung.
+- **Muat nggak?** Jawabannya MUAT, MEPET, atau NGGAK MUAT. Kalau muat, ada jam paling lambat mulai bikinnya. Order lain yang udah kamu terima ikut dihitung.
 - **Kalau nggak muat, yang masih bisa apa.** Jumlah yang lebih kecil, tanggal lain, atau lembur sampai jam berapa. Balasan ke pembeli tinggal disalin.
 - **Tempel chat, jadi order.** Satu pembeli atau daftar banyak orang sekaligus. Hasil bacanya kamu cek dulu sebelum disimpan.
 - **Rekap per tanggal.** Total tiap menu, siapa yang belum DP, dan tanggal mana yang udah padat.
@@ -31,9 +31,9 @@ Dapur PO buat yang jualan makanan sistem PO dari rumah: kue kering, brownies, ku
 
 **Hitungannya pasti bener?** Nggak dijamin. Hitungannya ikut angka yang kamu isi, jadi ganti angka contohnya sama angka dapurmu. MUAT artinya masih keburu walau semua kerjaan molor 15%.
 
-**Apa yang nggak dihitung?** Tempat di kulkas, mixer, kompor, waktu belanja, dan waktu ngantar. Dua menu yang dipanggang bareng juga dihitung masuk sendiri-sendiri.
+**Apa yang nggak dihitung?** Tempat di kulkas, mixer, kompor, meja, waktu belanja, dan waktu ngantar. Dua menu dipanggang bareng juga nggak dihitung, tiap menu dapat giliran sendiri.
 
-**Harus isi resep dulu?** Nggak. Resep cuma buat belanja dan stok.
+**Harus isi resep dulu?** Nggak. Resep dipakai buat daftar belanja dan stok. Tanpa resep, muat nggaknya tetap bisa dihitung.
 
 **Orderku kesimpen di mana?** Di HP-mu aja. Nggak ada yang dikirim, kecuali kamu sendiri yang ngirim, misalnya lewat WA. Kalau HP hilang atau data browsernya dihapus, ordernya ikut hilang, jadi simpan file cadangannya di tempat lain juga.
 
@@ -71,6 +71,6 @@ Di localhost, jam dan datanya bisa diatur dari alamat: `?now=2026-12-28T08:00&fi
 
 ## Pembuatnya
 
-Dibuat oleh [Adam Mudianto](https://mudiadamz.github.io/speaking/), developer lead. Membuat software sejak 2015. Ada yang mau ditanyakan? Sapa saja di [Threads @adm.uiux](https://www.threads.com/@adm.uiux).
+Dibuat oleh [Adam Mudianto](https://mudiadamz.github.io/speaking/), developer lead. Membuat software sejak 2015. Mau nanya sesuatu? Sapa aja di [Threads @adm.uiux](https://www.threads.com/@adm.uiux).
 
 Lisensi [MIT](LICENSE).
