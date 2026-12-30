@@ -4,6 +4,7 @@ const failure = (name) => Object.assign(new Error(name), { name });
 
 /** isBlocked: another page holds the data and does not let go. */
 export function phoneStorage({ isBlocked = false } = {}) {
+  const phone = { isFull: false }; // isFull: nothing that is written can be kept
   const databases = new Map(); // name -> { version, stores: Map of name -> { keyPath, records: Map } }
 
   function transactionOver(data, done) {
@@ -56,17 +57,19 @@ export function phoneStorage({ isBlocked = false } = {}) {
     objectStoreNames: { contains: (store) => draft.stores.has(store) },
     createObjectStore: (store, { keyPath = null } = {}) => void draft.stores.set(store, { keyPath, records: new Map() }),
     close() {},
-    transaction() {
+    transaction(names, mode) {
       const copy = structuredClone(databases.get(name));
-      const transaction = transactionOver(copy, (isDone) => {
-        if (isDone) databases.set(name, copy);
+      const transaction = transactionOver(copy, (isWhole) => {
+        const isDone = isWhole && !(phone.isFull && mode === 'readwrite');
+        if (isWhole && !isDone) transaction.error = failure('QuotaExceededError');
+        if (isDone && mode === 'readwrite') databases.set(name, copy);
         (isDone ? transaction.oncomplete : transaction.onabort)?.();
       });
       return transaction;
     },
   });
 
-  return {
+  return Object.assign(phone, {
     databases,
     open(name, version) {
       const request = {};
@@ -91,5 +94,5 @@ export function phoneStorage({ isBlocked = false } = {}) {
       });
       return request;
     },
-  };
+  });
 }

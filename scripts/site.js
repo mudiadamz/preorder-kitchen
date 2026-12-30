@@ -5,7 +5,7 @@ import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const SHOWN = ['index.html', 'style.css']; // with all of src/: the app itself
+const SHOWN = ['index.html', 'style.css', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png']; // with all of src/: the app itself
 const ONLINE_ONLY = ['service-worker.js', 'docs/og.png'];
 
 /** { files, version }: every file of the app, and a version that changes when one of them does. */

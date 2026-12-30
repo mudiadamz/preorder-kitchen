@@ -2,15 +2,16 @@
 import { isLocal } from './clock.js';
 
 const PATIENCE = 2000; // ms; a page that waits longer opens as the version it is
+const LOOK_AGAIN = 6 * 3600_000; // ms; an app on the home screen can stay open for days
 
 /** On localhost only with ?offline=1: a kept file would hide the change that was just made to it. */
 export const worksOffline = ({ hostname, search }) => !isLocal(hostname) || new URLSearchParams(search).get('offline') === '1';
 
-/** After the page has opened: it must not wait for this. container is navigator.serviceWorker, missing on plain http. */
+/** After the page has opened: it must not wait for this. container is navigator.serviceWorker, missing on plain http. Gives its registration. */
 export async function keepForOffline(container, address) {
   if (!container || !worksOffline(address)) return;
   try {
-    await container.register(new URL('../service-worker.js', import.meta.url), { updateViaCache: 'none' });
+    return await container.register(new URL('../service-worker.js', import.meta.url), { updateViaCache: 'none' });
   } catch {
     // The app works, only not without internet.
   }
@@ -44,6 +45,25 @@ export async function startNewest(container, reload, patience = PATIENCE) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * tell() when a newer version stands ready beside this one: it starts when she says so, or the next time the page opens.
+ * Gives back a function for when she returns to the page: it looks for one, at most every few hours.
+ */
+export function watchForNewer(registration, container, tell, time = Date.now) {
+  if (!registration) return () => {};
+  const look = () => { if (registration.waiting && container.controller) tell(); }; // the very first version waits for nobody
+  const follow = () => registration.installing?.addEventListener('statechange', look);
+  registration.addEventListener('updatefound', follow);
+  follow();
+  look();
+  let looked = time();
+  return () => {
+    if (time() - looked < LOOK_AGAIN) return;
+    looked = time();
+    registration.update().catch(() => {}); // no internet: then the next time
+  };
 }
 
 /**

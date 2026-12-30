@@ -2,6 +2,7 @@
 import { backupIsDue, backupOf, comparison, countsOf, fileNameOf, readBackup } from '../backup.js';
 import { clockText, dateOfDay, dayOf, minuteOf, shortDate } from '../dates.js';
 import { button, el, openSheet, toast } from '../dom.js';
+import { isFragile } from '../phone.js';
 import { backup as words, common } from '../words.js';
 import { saveFile } from './save-file.js';
 
@@ -13,15 +14,9 @@ function whenText(moment, now) {
   return `${shortDate(dayOf(moment))}${year === dateOfDay(dayOf(now)).slice(0, 4) ? '' : ` ${year}`} ${clockText(minuteOf(moment))}`;
 }
 
-/** Safari forgets a page that is not opened for a week, unless it stands on the home screen. */
-function isFragile() {
-  const apple = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  return apple && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
-}
-
 const textOf = async (app, now) => JSON.stringify(backupOf(await app.everything(), now));
 
-async function saveBackup(app) {
+export async function saveBackup(app) {
   const now = app.clock.now();
   try {
     saveFile(await textOf(app, now), fileNameOf(now), 'application/json');

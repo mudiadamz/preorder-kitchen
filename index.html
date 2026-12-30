@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="text-scale" content="scale">
 <title>Dapur PO: ordernya muat nggak?</title>
 <meta name="description" content="Buat yang jualan makanan sistem PO. Sebelum bilang bisa ke pembeli, cek dulu ordernya muat nggak di oven dan jam kerjamu, sekalian mulai bikinnya kapan.">
 <meta name="robots" content="noindex">
@@ -18,6 +19,33 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a8401c'/%3E%3Cpath d='M7 9h18v14H7zM10 14h12v6H10z' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Dapur PO">
+<script>
+// While the app is still coming in: a tapped tab opens at once, and the browser's offer to install is kept for later.
+var early = {
+  offer: null,
+  onoffer: null,
+  tab: function () {
+    var asked = location.hash.slice(1).split('/')[0], all = document.querySelectorAll('main > section'), current = 'fit', i, link;
+    for (i = 0; i < all.length; i++) if (all[i].id === asked) current = asked;
+    for (i = 0; i < all.length; i++) {
+      all[i].hidden = all[i].id !== current;
+      link = document.querySelector('nav a[href="#' + all[i].id + '"]');
+      if (all[i].hidden) link.removeAttribute('aria-current');
+      else link.setAttribute('aria-current', 'page');
+    }
+  }
+};
+addEventListener('hashchange', early.tab);
+document.addEventListener('readystatechange', early.tab, { once: true });
+addEventListener('beforeinstallprompt', function (event) {
+  event.preventDefault();
+  early.offer = event;
+  if (early.onoffer) early.onoffer();
+});
+</script>
 <script type="module" src="src/app.js" onerror="document.getElementById('failed').hidden = false"></script>
 </head>
 <body>
@@ -26,14 +54,14 @@
   <p>Halamannya belum kebuka semua. Cek internetmu, lalu coba lagi. Order yang udah kamu simpan nggak hilang.</p>
   <button type="button" class="main" onclick="location.reload()">Coba lagi</button>
 </div>
-<div id="notice"></div>
+<div id="notice" role="status"></div>
 <div id="change" role="status"></div>
 <main>
   <section id="fit"><h1>Ordernya muat nggak?</h1><div id="fit-content"><p class="quiet-text">Lagi ngitung...</p></div></section>
-  <section id="orders" hidden><h1>Order</h1><div id="orders-content"></div></section>
-  <section id="schedule" hidden><h1>Jadwal</h1><div id="schedule-content"></div></section>
-  <section id="shopping" hidden><h1>Belanja</h1><div id="shopping-content"></div></section>
-  <section id="kitchen" hidden><h1>Dapur</h1><div id="kitchen-content"></div></section>
+  <section id="orders" hidden><h1>Order</h1><div id="orders-content"><p class="quiet-text">Sebentar, lagi dibuka...</p></div></section>
+  <section id="schedule" hidden><h1>Jadwal</h1><div id="schedule-content"><p class="quiet-text">Sebentar, lagi dibuka...</p></div></section>
+  <section id="shopping" hidden><h1>Belanja</h1><div id="shopping-content"><p class="quiet-text">Sebentar, lagi dibuka...</p></div></section>
+  <section id="kitchen" hidden><h1>Dapur</h1><div id="kitchen-content"><p class="quiet-text">Sebentar, lagi dibuka...</p></div></section>
 </main>
 <noscript><p>Dapur PO butuh JavaScript buat ngitung. Nyalain dulu di browsermu.</p></noscript>
 <div id="toast" role="status" hidden></div>

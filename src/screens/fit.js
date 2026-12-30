@@ -64,8 +64,8 @@ export function fitScreen(root, app) {
   const rowsBox = el('div', { class: 'rows' });
   const dateSelect = el('select', { id: 'pick-date', onchange: () => { question.day = Number(dateSelect.value); ask(); } });
   const timeBox = el('span');
-  const unitsProblem = el('p', { class: 'problem', id: 'units-problem', hidden: true });
-  const dateProblem = el('p', { class: 'problem', id: 'date-problem', hidden: true });
+  const unitsProblem = el('p', { class: 'problem', id: 'units-problem', role: 'status', hidden: true });
+  const dateProblem = el('p', { class: 'problem', id: 'date-problem', role: 'status', hidden: true });
 
   const lateLine = el('div'); // work that should be ready: the answer below counts on it
   const todayLine = el('p', { class: 'today', hidden: true });
@@ -240,6 +240,11 @@ export function fitScreen(root, app) {
     const problem = problemWith(openKitchen(data), order, clock.now());
     const text = problem && problemText(problem);
     show(unitsProblem, ['amount', 'tooMany', 'tooManyLoads', 'rest'].includes(problem?.kind) && text); // rest: near the top, there is no answer to see
+    question.rows.forEach(({ units }, index) => {
+      const input = rowsBox.children[index]?.querySelector('.number');
+      if (problem?.kind === 'tooMany' || (problem?.kind === 'amount' && !units)) input?.setAttribute('aria-invalid', 'true');
+      else input?.removeAttribute('aria-invalid');
+    });
     show(dateProblem, ['past', 'far', 'date'].includes(problem?.kind) && text);
     show(kitchenBox.querySelector('#hours-problem'), problem?.kind === 'hours' && text);
     if (problem?.kind === 'hours') kitchenBox.querySelector('#kitchen-numbers details')?.setAttribute('open', '');

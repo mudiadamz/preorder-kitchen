@@ -33,6 +33,29 @@ export const common = {
   notKept: 'HP ini nggak ngizinin nyimpen data. Hitungannya tetap jalan, tapi yang kamu isi hilang kalau halaman ditutup.',
 };
 
+/** The line above every screen: about the phone and the page, not about an order. */
+export const phone = {
+  full: 'Penyimpanan HP penuh, jadi yang barusan belum kesimpen. Hapus foto atau app yang nggak kepakai, lalu coba lagi. Halaman ini jangan ditutup dulu.',
+  again: 'Coba lagi',
+  changed: 'Datanya berubah di tab lain, jadi yang di sini nggak disimpan.',
+  reload: 'Muat ulang',
+  newer: 'Ada versi baru.',
+  closeOthers: 'Tutup dulu tab Dapur PO yang lain, lalu coba lagi.',
+  install: {
+    ask: 'Pasang Dapur PO di HP, biar gampang dibuka lagi.',
+    steps: 'Safari bisa ngehapus ordermu kalau seminggu nggak dibuka. Pasang Dapur PO di Layar Utama.',
+  },
+  installNow: 'Pasang',
+  howTo: 'Caranya',
+  stepsTitle: 'Pasang di Layar Utama',
+  steps: [
+    'Simpan cadangan dulu. Yang di Layar Utama bisa mulai dari kosong.',
+    'Ketuk Bagikan, lalu Tambah ke Layar Utama.',
+    'Buka Dapur PO dari situ. Kalau ordernya kosong, buka Order, lalu pulihkan file cadangan tadi.',
+  ],
+  saveFirst: 'Simpan cadangan',
+};
+
 export const fit = {
   loading: 'Lagi ngitung...',
   verdict: { fits: 'MUAT', tight: 'MEPET', no: 'NGGAK MUAT' },

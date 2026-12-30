@@ -4,24 +4,26 @@ import { asideFor } from './backup.js';
 import { createClock, readAddress } from './clock.js';
 import { dayOf } from './dates.js';
 import { openDesk } from './desk.js';
-import { el, hideToast, toast } from './dom.js';
+import { hideToast, toast } from './dom.js';
 import { openWatch } from './effects.js';
 import { exampleKitchen } from './examples.js';
 import { openKitchen } from './kitchen.js';
 import { answerDough, outcomeOf, recount } from './late.js';
-import { createKeeper, keepForOffline, startNewest } from './offline.js';
+import { createKeeper, keepForOffline, startNewest, watchForNewer } from './offline.js';
 import { startOf } from './planner.js';
 import { clearedAway, isComplete, isCrowded, planRecord, stateFor } from './progress.js';
 import { changeNotice } from './screens/change-notice.js';
 import { fitScreen } from './screens/fit.js';
+import { installInvitation } from './screens/install.js';
 import { kitchenScreen } from './screens/kitchen.js';
+import { noticeLine } from './screens/notices.js';
 import { ordersScreen } from './screens/orders.js';
 import { scheduleScreen } from './screens/schedule.js';
 import { shoppingScreen } from './screens/shopping.js';
-import { openStore } from './store.js';
+import { ChangedElsewhere, openStore } from './store.js';
 import { bought, notBought, putBack, settle } from './stock.js';
 import { isInOrder, tick, untick } from './ticks.js';
-import { change as changeWords, common, orders as orderWords, problems } from './words.js';
+import { change as changeWords, common, orders as orderWords, phone as phoneWords, problems } from './words.js';
 
 const TABS = ['fit', 'orders', 'schedule', 'shopping', 'kitchen'];
 const KITCHEN = ['settings', 'tools', 'menus'];
@@ -60,12 +62,15 @@ async function start() {
   let lateNews = null; // what came of "belum": it holds as long as the schedule it tells of
 
   const keep = createKeeper(store.kept ? navigator.storage : undefined);
-  const showKept = (isKept) => document.querySelector('#notice').replaceChildren(...(isKept ? [] : [el('p', {}, common.notKept)]));
+  const notices = noticeLine(document.querySelector('#notice'));
+  const showKept = (isKept) => notices.set('kept', !isKept && { text: common.notKept });
+  let isOld = false; // another page wrote since this one read: nothing of this one is kept any more
 
   // One write after the other, and only the last state of a store: typing makes many.
   let writing = Promise.resolve();
   const waiting = new Set();
   function write(names) {
+    if (isOld) return tellOld();
     // A first change keeps the whole kitchen: half of it alone could not be read back.
     for (const name of kept.settings ? names : [...names, ...KITCHEN]) waiting.add(name);
     kept.settings ??= data.settings;
@@ -81,15 +86,45 @@ async function start() {
         throw error;
       }
       showKept(store.kept);
-      if (changes.orders) keep(changes.orders);
-    }).catch(() => {
-      showKept(false);
-      toast(common.notKept); // the notice may be above what she sees
+      if (!changes.orders) return;
+      keep(changes.orders);
+      invitation.refresh();
+    }).catch((error) => {
+      if (error instanceof ChangedElsewhere) return tellOld();
+      const isFull = error?.name === 'QuotaExceededError';
+      if (isFull) notices.set('kept', { text: phoneWords.full, action: { label: phoneWords.again, run: () => write([]) } });
+      else showKept(false);
+      toast(isFull ? phoneWords.full : common.notKept); // the notice may be above what she sees
     });
   }
 
+  function tellOld() {
+    isOld = true;
+    waiting.clear();
+    const action = { label: phoneWords.reload, run: () => location.reload() };
+    notices.set('changed', { text: phoneWords.changed, action });
+    toast(phoneWords.changed, action);
+  }
+
+  /** She comes back to this page: after an hour, the next day, or from another tab in which she wrote something down. */
+  async function comeBack() {
+    await writing;
+    if (waiting.size) write([]); // the phone was full, and she may have made room
+    else if ((isOld || await store.isBehind()) && !document.querySelector('dialog[open]')) return location.reload(); // nothing is half written
+    changed(); // hours have gone by, and an order may have been picked up
+    lookForNewer();
+  }
+
+  /** The newer version that stands ready, now that she says so. */
+  async function startNewer() {
+    await writing;
+    if (!(await startNewest(navigator.serviceWorker, () => location.reload()))) toast(phoneWords.closeOthers);
+  }
+  let lookForNewer = () => {};
+
   /** The stock follows the work: every change of the schedule, and the clock. */
   function settleStock() {
+    if (document.hidden || isOld) return; // the page she looks at does it: two at once would be in each other's way
     const lists = settle(data, clock.now());
     if (!lists) return;
     Object.assign(data, lists);
@@ -162,9 +197,13 @@ async function start() {
       const { settings, tools, menus, orders, plan, ingredients, stockMoves, shoppingExtras } = structuredClone(stores);
       Object.assign(data, { settings, tools, menus, orders, plan, ingredients, stockMoves, shoppingExtras });
       kept.settings = settings;
+      invitation.refresh();
       watch.settle();
       notice.hide();
       openScreens();
+    } catch (error) {
+      if (error instanceof ChangedElsewhere) tellOld();
+      throw error;
     } finally {
       if (data.orders.length && !isComplete(data)) replan();
       changed();
@@ -449,11 +488,13 @@ async function start() {
     screens.shopping = shoppingScreen(document.querySelector('#shopping-content'), app);
     screens.kitchen = kitchenScreen(document.querySelector('#kitchen-content'), app);
   }
+  const invitation = installInvitation(app, notices, globalThis.early);
   openScreens();
   showKept(store.kept);
+  if (store.kept) invitation.refresh();
   keep(data.orders);
 
-  function showTab() {
+  function showTab(event) {
     const [asked, inside = ''] = location.hash.slice(1).split('/');
     const current = TABS.includes(asked) ? asked : TABS[0];
     if (shown !== current) screens[shown]?.leave?.();
@@ -467,14 +508,20 @@ async function start() {
     }
     changed();
     scrollTo(0, 0);
+    if (!event) return; // just opened: nothing to tell yet
+    // A screen reader reads the title of what she came to, and Tab goes on from there, not from a link that is gone.
+    const title = screens[current].title?.() ?? document.querySelector(`#${current} h1`);
+    title.setAttribute('tabindex', '-1');
+    title.focus({ preventScroll: true });
   }
   addEventListener('hashchange', showTab);
-  // Back after an hour, or the next day: hours have gone by, and an order may have been picked up.
-  document.addEventListener('visibilitychange', () => !document.hidden && changed());
+  if (globalThis.early) removeEventListener('hashchange', globalThis.early.tab);
+  document.addEventListener('visibilitychange', () => !document.hidden && comeBack());
   if (data.orders.length && !isComplete(data)) replan(); // closed before the schedule was made
   else watch.settle();
   showTab();
-  keepForOffline(navigator.serviceWorker, location);
+  const registration = await keepForOffline(navigator.serviceWorker, location);
+  lookForNewer = watchForNewer(registration, navigator.serviceWorker, () => notices.set('newer', { text: phoneWords.newer, action: { label: phoneWords.reload, run: startNewer } }));
 }
 
 function forgetFill() {
