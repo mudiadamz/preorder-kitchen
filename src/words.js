@@ -485,7 +485,7 @@ export const backup = {
   counts: ({ orders, menus }) => `${orders} order, ${menus} menu`,
   askTitle: 'Ganti data di HP ini?',
   inFile: (counts, when) => `File ini: ${counts}${when ? `, ${when}` : ''}.`,
-  replaces: (count) => `Data di HP sekarang (${count} order) akan diganti.`,
+  replaces: (count) => `Data di HP sekarang (${count} order) bakal diganti.`,
   replacesNumbers: 'Di HP ini belum ada order. Menu dan angka dapurnya ikut diganti.',
   missing: (count) => `${count} order di HP ini nggak ada di file itu.`,
   canGoBack: 'Data yang sekarang disimpan dulu, jadi masih bisa dibalikin.',

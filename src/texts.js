@@ -5,11 +5,14 @@ import { rupiah } from './money.js';
 const day = (date) => longDate(dayFromDate(date));
 // What a buyer may be called already, and what she is called in the rest of the text.
 const TITLES = {
+  __proto__: null, // a buyer may be called anything
   bu: 'Bu', ibu: 'Bu', bun: 'Bun', bunda: 'Bun', pak: 'Pak', bapak: 'Pak', kak: 'Kak', kakak: 'Kak', mbak: 'Mbak', mba: 'Mbak', mas: 'Mas',
   bang: 'Bang', abang: 'Bang', tante: 'Tante', om: 'Om', ci: 'Ci', cici: 'Ci', cik: 'Cik', ko: 'Ko', koko: 'Ko', koh: 'Koh',
   teh: 'Teh', teteh: 'Teh', kang: 'Kang', bude: 'Bude', pakde: 'Pakde',
+  dek: 'Dek', umi: 'Umi', ummi: 'Umi', oma: 'Oma', opa: 'Opa',
+  mama: 'Kak', mami: 'Kak', // "Mama Kira" is the mother of Kira: greeted so, but not called Mama by who sells
 };
-const titleOf = (buyer) => TITLES[/^(\S+?)\.?\s/.exec(buyer)?.[1].toLowerCase()];
+const titleOf = (buyer) => TITLES[/^(\S+?)\.?(?:\s|$)/.exec(buyer)?.[1].toLowerCase()];
 /** "Halo Kak Rina", but "Halo Bu Sari": who is called something already is not called Kak on top of it. */
 const hello = (buyer) => (titleOf(buyer) ? `Halo ${buyer}` : `Halo Kak${buyer ? ` ${buyer}` : ''}`);
 /** The same word further on: "Halo Bu Sari ... Mau yang mana, Bu?" */
