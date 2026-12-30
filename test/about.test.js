@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { aboutFacts } from '../src/about.js';
 import { exampleKitchen } from '../src/examples.js';
 import { activeOrders, makePlan } from '../src/planner.js';
+import { billText, replyFor, sorryFor } from '../src/texts.js';
 import { about, fit, orderForm, tools as toolWords } from '../src/words.js';
 import { MON8, WED16, kitchen, order } from './helpers.js';
 
@@ -50,6 +51,13 @@ test('not counted: the way to the buyer', () => {
   has(/ngantar/);
   const planOf = (delivery) => makePlan(kitchen(), [{ ...order([['nastar', 4]], WED16), id: 'one', delivery, address: 'Jl. Mawar 5' }], MON8).loads;
   assert.deepEqual(planOf(true), planOf(false));
+});
+
+test('the hour she fills in for a delivery is the one the buyer reads, so she is told', () => {
+  has(/jam berangkat.*buat pembeli/);
+  const asked = { buyer: 'Rina', what: '4 toples Nastar', pickDate: '2027-02-17', pickMinute: 870 };
+  const bill = billText({ ...asked, items: [{ what: asked.what }], total: 300000, paid: 0 });
+  for (const text of [replyFor({ ...asked, say: 'fits' }), sorryFor(asked), bill]) assert.ok(text.includes('14.30'), text);
 });
 
 test('not counted: two menus in one oven at once', () => {
