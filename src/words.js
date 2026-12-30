@@ -512,6 +512,37 @@ export const backup = {
   },
 };
 
+/** The page that says what the app does and does not do. Each line is held to it by test/about.test.js. */
+export const about = {
+  title: 'Tentang',
+  short: 'yang dihitung, datamu di mana',
+  counted: 'Yang dihitung',
+  turns: (tools, swap) => `Giliran ${tools.map((kind) => ({ oven: 'oven', steamer: 'kukusan' })[kind]).join(' dan ')}${swap ? `, termasuk ${swap} menit keluar-masuk loyang` : ''}.`,
+  hours: 'Jam kerja, istirahat, hari yang beda, dan berapa orang yang kerja.',
+  orders: 'Order yang statusnya Jadi. Yang masih Nunggu DP ikut kalau slotnya ditahan.',
+  verdicts: (room) => `MUAT: masih keburu walau kerjaannya molor ${room}%. MEPET: keburu kalau nggak ada yang molor.`,
+  notCounted: 'Yang nggak dihitung',
+  leftOut: [
+    'Tempat di kulkas, mixer, kompor, dan meja.',
+    'Waktu belanja dan ngantar. Kalau rumahnya jauh, majuin jam antarnya.',
+    'Dua menu dipanggang bareng. Tiap menu dihitung masuk sendiri.',
+    'Listrik mati, oven rewel, atau kamu lagi sakit.',
+  ],
+  noPromise: 'Bukan jaminan',
+  yourNumbers: 'Hitungannya ikut angka yang kamu isi. Kalau di dapur ternyata lebih lama, ganti angkanya.',
+  examples: (count) => `${count} menu masih pakai angka contoh.`,
+  changeThem: 'Ganti',
+  maybeAnother: 'Kalau jawabannya NGGAK MUAT, mungkin ada susunan lain yang belum ketemu.',
+  misread: 'Chat yang ditempel bisa salah kebaca. Cek dulu sebelum disimpan.',
+  yourData: 'Datamu',
+  dataLines: [
+    'Order, nama, dan nomor pembeli cuma disimpan di HP ini. Nggak perlu akun.',
+    'Nggak ada yang dikirim, kecuali kamu sendiri yang ngirim, misalnya lewat WA.',
+    'Internet cuma dipakai buat buka app ini dan ngambil versi barunya.',
+    'Kalau HP hilang, ganti HP, atau data browsernya dihapus, ordernya ikut hilang. Yang bisa balikin cuma file cadangan.',
+  ],
+};
+
 export const share = {
   copy: 'Salin',
   send: 'Kirim WA',

@@ -8,7 +8,8 @@ import { goodsText, isPackage, newPackage, partsText } from '../packages.js';
 import { specialSummary } from '../special-days.js';
 import { inHerTools } from '../tools.js';
 import { choicesOf, lowestPrice } from '../variants.js';
-import { common, ingredients as ingredientWords, kitchen as kitchenWords, menus as words, orders as orderWords, packages as packageWords, shop as shopWords, specialDays as dayWords, tools as toolWords, variants as variantWords } from '../words.js';
+import { about as aboutWords, common, ingredients as ingredientWords, kitchen as kitchenWords, menus as words, orders as orderWords, packages as packageWords, shop as shopWords, specialDays as dayWords, tools as toolWords, variants as variantWords } from '../words.js';
+import { aboutPage } from './about.js';
 import { backupScreen } from './backup.js';
 import { ingredientsPage } from './ingredients.js';
 import { menuEditor } from './menu-editor.js';
@@ -17,7 +18,7 @@ import { specialDaysPage } from './special-days.js';
 import { tablesPart } from './tables.js';
 import { toolsPage, toolsSummary } from './tools.js';
 
-/** refresh(page): 'menus', 'tools', 'days', 'ingredients', 'bill', or nothing for the first page */
+/** refresh(page): 'menus', 'tools', 'days', 'ingredients', 'bill', 'about', or nothing for the first page */
 export function kitchenScreen(root, app) {
   const { data } = app;
   const counts = el('span', { class: 'what' });
@@ -28,10 +29,10 @@ export function kitchenScreen(root, app) {
   const backupBox = el('div');
   const place = (page, title, what) => el('li', {}, el('a', { class: 'place', href: `#kitchen/${page}` }, el('span', { class: 'who' }, title), what));
   const home = el('div', {},
-    el('ul', { class: 'places' }, place('menus', words.title, counts), place('tools', toolWords.title, hours), place('days', dayWords.title, special), place('ingredients', ingredientWords.title, bought), place('bill', shopWords.title, shop)),
+    el('ul', { class: 'places' }, place('menus', words.title, counts), place('tools', toolWords.title, hours), place('days', dayWords.title, special), place('ingredients', ingredientWords.title, bought), place('bill', shopWords.title, shop), place('about', aboutWords.title, el('span', { class: 'what' }, aboutWords.short))),
     backupBox, tablesPart(app));
   const backup = backupScreen(backupBox, app);
-  const pages = { menus: menusPage(app), tools: toolsPage(app), days: specialDaysPage(app), ingredients: ingredientsPage(app), bill: shopPage(app, words.back) };
+  const pages = { menus: menusPage(app), tools: toolsPage(app), days: specialDaysPage(app), ingredients: ingredientsPage(app), bill: shopPage(app, words.back), about: aboutPage(app, words.back) };
   root.replaceChildren(home, ...Object.values(pages).map(({ node }) => node));
   let open = null;
 
