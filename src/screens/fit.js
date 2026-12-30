@@ -2,7 +2,7 @@
 import { problemWith } from '../answer.js';
 import { byMenu, chosen, groupText, nextChoice, rowsFor, totalUnits, variantLabelOf, variantOf } from '../choices.js';
 import { clockText, dateOfDay, dayAndClock, dayFromDate, dayOf, duration, minuteOf, shortDate } from '../dates.js';
-import { button, dateOptions, el, newId, numberLine, openSheet, timeSelect, toast } from '../dom.js';
+import { button, dateOptions, el, keepingFocus, newId, nextQuestion, numberLine, openSheet, timeSelect, toast } from '../dom.js';
 import { biggerQuestion, exampleQuestion } from '../examples.js';
 import { openKitchen } from '../kitchen.js';
 import { goodsText, partsText } from '../packages.js';
@@ -100,7 +100,7 @@ export function fitScreen(root, app) {
       drawPickup();
     }
     drawToday();
-    lateLine.replaceChildren(...[lateBox(app)].filter(Boolean));
+    keepingFocus(lateLine, () => lateLine.replaceChildren(...[lateBox(app)].filter(Boolean)), () => nextQuestion(lateLine, 'fit'));
     if (drawnMenus !== data.menus || drawnSettings !== data.settings || drawnTools !== data.tools) {
       drawnMenus = data.menus;
       drawnSettings = data.settings;

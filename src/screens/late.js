@@ -1,6 +1,6 @@
 // "Harusnya udah beres": the question, the steps she takes the tick off, and what the new schedule does to the orders.
 import { clockText, dayAndClock, dayOf, duration, minuteOf, shortDate } from '../dates.js';
-import { button, el, openSheet, toast } from '../dom.js';
+import { button, el, openSheet, question, toast } from '../dom.js';
 import { openKitchen } from '../kitchen.js';
 import { askedNow, doughToAsk, groupsOf, stepsBehind } from '../late.js';
 import { pickupOf } from '../planner.js';
@@ -52,9 +52,8 @@ function doughBox(app) {
   const { data, clock } = app;
   const asked = doughToAsk(data, clock.now());
   if (!asked.length) return null;
-  return el('div', { class: 'ask' }, el('p', {}, doughText(openKitchen(data), asked), ' ', words.doughCounted),
-    el('div', { class: 'actions' },
-      button(words.useDough, () => app.answerDough(asked[0], true)), button(words.makeAgain, () => app.answerDough(asked[0], false))));
+  return question(`${doughText(openKitchen(data), asked)} ${words.doughCounted}`,
+    button(words.useDough, () => app.answerDough(asked[0], true)), button(words.makeAgain, () => app.answerDough(asked[0], false)));
 }
 
 /** What came out of the last answer, or what should be made by now. */
@@ -73,8 +72,7 @@ function stepsBox(app, { withLink = false }) {
   }
   const asked = askedNow(data, now);
   if (asked.length) {
-    return el('div', { class: 'ask' }, el('p', {}, words.shouldBe(behindText(openKitchen(data), asked))),
-      el('div', { class: 'actions' }, button(words.yes, () => tellMade(app)), button(words.notYet, () => lateSheet(app))));
+    return question(words.shouldBe(behindText(openKitchen(data), asked)), button(words.yes, () => tellMade(app)), button(words.notYet, () => lateSheet(app)));
   }
   return withLink && stepsBehind(data, now).length ? button(words.open, () => lateSheet(app), 'link') : null;
 }

@@ -1,6 +1,6 @@
 // S5: a day of work to follow in the kitchen, and what is picked up that day.
 import { clockText, dayAndClock, dayOf, minuteOf, shortDate } from '../dates.js';
-import { button, el, openSheet, toast } from '../dom.js';
+import { button, el, keepingFocus, nextQuestion, openSheet, toast } from '../dom.js';
 import { openKitchen } from '../kitchen.js';
 import { clashingOrders } from '../progress.js';
 import { numberText, quantityText } from '../quantities.js';
@@ -59,7 +59,9 @@ export function scheduleScreen(root, app) {
     } });
   }
 
-  function refresh() {
+  const refresh = () => keepingFocus(root, draw, () => nextQuestion(root, 'schedule'));
+
+  function draw() {
     timer ??= setInterval(lookAgain, LOOK_AGAIN);
     const now = clock.now();
     const days = scheduleDays(data, now);
@@ -135,6 +137,7 @@ export function scheduleScreen(root, app) {
     } });
     item.replaceChildren(el('label', {}, box, ...item.children));
     item.setAttribute('class', state);
+    item.setAttribute('data-id', `row ${place}`);
     return item;
   }
 

@@ -1,6 +1,6 @@
 // S2: the orders by pickup date, what each day asks for in all, and the few questions an order can still have.
 import { DAY, clockText, dayFromDate, dayOf, shortDate } from '../dates.js';
-import { button, el, moneyLine, openSheet, toast } from '../dom.js';
+import { button, el, keepingFocus, moneyLine, nextQuestion, openSheet, question, toast } from '../dom.js';
 import { exampleOrders } from '../examples.js';
 import { rupiah } from '../money.js';
 import { isOwing, leftOf, listed, nextNumber, owedIn, paidOf, paymentsFor, phoneForLink, recapOf, toAskPickedUp, waitingLong, withoutForfeits } from '../orders.js';
@@ -46,7 +46,9 @@ export function ordersScreen(root, app) {
     refresh();
   }
 
-  function refresh() {
+  const refresh = () => keepingFocus(root, draw, () => nextQuestion(root, 'orders'));
+
+  function draw() {
     const now = clock.now();
     const { orders } = data;
     clashes = app.isPlanning() ? new Set() : clashingOrders(data, now);
@@ -135,7 +137,7 @@ export function ordersScreen(root, app) {
     const done = order.status === 'done';
     const tick = isToday && (done || order.status === 'confirmed') && el('label', { class: 'tick' },
       el('input', { type: 'checkbox', checked: done, onchange: () => (done ? app.updateOrder(order.id, { status: 'confirmed', askedPickedUp: false }) : pickUp([order], false)) }), order.delivery ? words.isDelivered : words.pickedUp);
-    return el('li', { class: clashes.has(order.id) ? 'clash' : '' },
+    return el('li', { class: clashes.has(order.id) ? 'clash' : '', 'data-id': order.id },
       el('button', { type: 'button', class: 'order', onclick: () => orderSheet(app, order.id) },
         el('span', { class: 'when' }, withDate ? whenText(order) : clockText(order.pickMinute)),
         el('span', { class: 'who' }, el('strong', {}, labelOf(order)), order.isExample && ` (${words.example})`, el('span', { class: 'what' }, itemsShort(order))),
@@ -160,23 +162,20 @@ export function ordersScreen(root, app) {
   /** The morning after a pickup day: one question, not a screen of them. */
   function askAllPickedUp() {
     const names = changeWords.names(asked.slice(0, NAMES).map(labelOf), Math.max(0, asked.length - NAMES));
-    return el('div', { class: 'ask' }, el('p', {}, words.askAllPickedUp(asked.length, names)),
-      el('div', { class: 'actions' },
-        button(words.yesAll, () => pickUp(asked)),
-        button(words.oneByOne, () => { isOneByOne = true; refresh(); })));
+    return question(words.askAllPickedUp(asked.length, names),
+      button(words.yesAll, () => pickUp(asked)),
+      button(words.oneByOne, () => { isOneByOne = true; refresh(); }));
   }
 
   function askPickedUp(order) {
-    return el('div', { class: 'ask' }, el('p', {}, words.askPickedUp(labelOf(order), whenText(order), order.delivery)),
-      el('div', { class: 'actions' },
-        button(words.yes, () => pickUp([order])),
-        button(words.notYet, () => orderForm(app, { id: order.id }))));
+    return question(words.askPickedUp(labelOf(order), whenText(order), order.delivery),
+      button(words.yes, () => pickUp([order])),
+      button(words.notYet, () => orderForm(app, { id: order.id })));
   }
 
   function askWaiting(order, now) {
     const days = Math.floor((now - (order.waitingSince ?? order.createdAt)) / DAY);
-    return el('div', { class: 'ask' }, el('p', {}, words.waitsLong(labelOf(order), days)),
-      el('div', { class: 'actions' }, button(words.remind, () => remind(app, order)), button(words.release, () => release(app, order))));
+    return question(words.waitsLong(labelOf(order), days), button(words.remind, () => remind(app, order)), button(words.release, () => release(app, order)));
   }
 
   function tryExamples() {

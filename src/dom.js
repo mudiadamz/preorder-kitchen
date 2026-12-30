@@ -30,6 +30,38 @@ export function sayWrong(input, problem, text) {
   else input.removeAttribute('aria-invalid');
 }
 
+const placeOf = (node) => {
+  const id = node.closest('[data-id]')?.getAttribute('data-id'); // what a row says may change with the tap
+  const name = id ?? node.getAttribute('aria-label') ?? node.textContent;
+  return name && `${node.tagName} ${name}`; // without a name there is no telling it from another
+};
+
+/**
+ * Draws a part of the page anew without throwing her back to its top: the focus goes to the same button or box as
+ * before (in a row with data-id: the one of that row), or to what otherwise() gives when that is gone.
+ */
+export function keepingFocus(root, draw, otherwise) {
+  const had = document.activeElement;
+  const place = had && root.contains(had) ? placeOf(had) : null;
+  draw();
+  if (place === null || root.contains(document.activeElement)) return;
+  const same = place && [...root.querySelectorAll('button, input, select, summary')].find((node) => !node.disabled && placeOf(node) === place);
+  (same || otherwise())?.focus({ preventScroll: true });
+}
+
+/** Where she goes on after an answer: the next question in this part of the page, or else the title of the screen. */
+export function nextQuestion(root, tab) {
+  const title = document.querySelector(`#${tab} h1`);
+  title?.setAttribute('tabindex', '-1');
+  return root.querySelector('.ask button') ?? title;
+}
+
+/** A question with its answers. A screen reader says the question on the way to them: "Udah" alone tells nothing. */
+export function question(text, ...answers) {
+  const id = newId('question');
+  return el('div', { class: 'ask', role: 'group', 'aria-labelledby': id }, el('p', { id }, text), el('div', { class: 'actions' }, answers));
+}
+
 /**
  * A line with a whole number in it: "Oven muat [2] loyang". onvalue gets the number, or null while it cannot be used;
  * then the reason stands under the field. optional: it may stay empty, onvalue gets undefined.

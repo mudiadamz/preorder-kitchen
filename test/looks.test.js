@@ -108,6 +108,34 @@ test('yes is written out, a list is called a list, and a wrong field says so unt
   assert.deepEqual([input.attributes['aria-invalid'], problem.textContent, problem.hidden], [undefined, '', true]);
 });
 
+test('a list drawn anew keeps the focus on the same row, and goes on to what comes next when the row is gone', async () => {
+  const { keepingFocus } = await import('../src/dom.js');
+  const nodeOf = (tagName, textContent, id, disabled = false) => ({
+    tagName, textContent, disabled, getAttribute: () => null, closest: () => (id ? { getAttribute: () => id } : null), focus() { document.activeElement = this; },
+  });
+  const body = nodeOf('BODY', '');
+  const next = nodeOf('H1', 'Order');
+  let nodes;
+  const root = { contains: (node) => nodes.includes(node), querySelectorAll: () => nodes };
+  const drawn = (before, at, after) => {
+    nodes = before;
+    globalThis.document = { activeElement: at };
+    keepingFocus(root, () => {
+      nodes = after;
+      if (before.includes(at) && !after.includes(at)) document.activeElement = body; // as a browser does
+    }, () => next);
+    return document.activeElement;
+  };
+  const [rina, budi] = [nodeOf('INPUT', '', 'rina'), nodeOf('INPUT', '', 'budi')];
+  const again = [nodeOf('BUTTON', 'Budi', 'budi'), nodeOf('INPUT', '', 'rina'), nodeOf('INPUT', '', 'budi')];
+  assert.equal(drawn([rina, budi], budi, again), again[2], 'the box of the same order, not the first box or its button');
+  assert.equal(drawn([rina, budi], budi, [again[1]]), next, 'that order is gone');
+  const [yes, off, on] = [nodeOf('BUTTON', 'Udah'), nodeOf('BUTTON', 'Udah', null, true), nodeOf('BUTTON', 'Udah')];
+  assert.equal(drawn([yes], yes, [off, on]), on, 'a button by its words, one that can be used');
+  assert.equal(drawn([rina], body, again), body, 'who was somewhere else stays there');
+  assert.equal(drawn([rina, budi], rina, [rina]), rina, 'what was not drawn anew keeps it');
+});
+
 test('no screen writes an empty yes, and a button that is only a sign has a name', () => {
   const files = [...readdirSync(new URL('../src/screens/', import.meta.url)).map((name) => `src/screens/${name}`), 'src/app.js', 'src/dom.js'];
   for (const name of files) {
