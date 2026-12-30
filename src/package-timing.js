@@ -21,21 +21,34 @@ export function packedIn(loads) {
   return packed;
 }
 
+/** key of an item, or of what goes into it -> [{ load, part }], in the order of the loads. */
+export function partsByKey(loads) {
+  const parts = new Map();
+  for (const load of loads) {
+    for (const part of load.for) {
+      if (!parts.has(part.key)) parts.set(part.key, []);
+      parts.get(part.key).push({ load, part });
+    }
+  }
+  return parts;
+}
+
 /**
  * key of a package in an order -> when the begun loads have made what they make for it. More than it asks for is not
  * waited for. What is unfinished has no end yet: its rest is planned before the package.
  */
 export function contentsReady(menuOf, orders, begun) {
   const ready = new Map();
+  const parts = partsByKey(begun);
   for (const order of orders) {
     for (const item of order.items) {
       const menu = menuOf(item.menuId);
       if (!isPackage(menu)) continue;
       const key = `${order.id}/${item.id}`;
       for (const part of menu.parts) {
-        const isPart = (one) => one.key === `${key}/${part.id}` && (one.variantId ?? null) === (part.variantId ?? null);
-        const made = begun.filter((load) => load.menuId === part.menuId && !load.unfinished)
-          .flatMap((load) => load.for.filter(isPart).map(({ units }) => ({ units, end: endOf(load) })))
+        const made = (parts.get(`${key}/${part.id}`) ?? [])
+          .filter((one) => one.load.menuId === part.menuId && !one.load.unfinished && (one.part.variantId ?? null) === (part.variantId ?? null))
+          .map((one) => ({ units: one.part.units, end: endOf(one.load) }))
           .sort((a, b) => a.end - b.end);
         let left = part.units * item.units;
         for (const { units, end } of made) {

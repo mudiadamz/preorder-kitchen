@@ -117,9 +117,14 @@ export function ordersScreen(root, app) {
 
   function folded(name, title, list, clashes, isFound) {
     if (!list.length) return null;
-    const fold = el('details', { class: 'more', open: isFound || opened.has(name) }, el('summary', {}, title),
-      el('ul', { class: 'orders' }, list.map((order) => row(order, clashes, false, true))));
-    if (!isFound) fold.addEventListener('toggle', () => (fold.open ? opened.add(name) : opened.delete(name)));
+    const rows = el('ul', { class: 'orders' });
+    const fill = () => rows.childElementCount || rows.append(...list.map((order) => row(order, clashes, false, true))); // a season of orders is drawn only when she looks
+    const fold = el('details', { class: 'more', open: isFound || opened.has(name) }, el('summary', {}, title), rows);
+    if (fold.open) fill();
+    fold.addEventListener('toggle', () => {
+      if (fold.open) fill();
+      if (!isFound) (fold.open ? opened.add(name) : opened.delete(name));
+    });
     return fold;
   }
 

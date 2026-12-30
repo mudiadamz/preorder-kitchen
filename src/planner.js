@@ -2,7 +2,7 @@
 // Pure: the moment "now" is always given. plan-checker.js proves what comes out, without knowing this file.
 import { DAY, dayOf, momentOf } from './dates.js';
 import { longestDay, unitOf } from './kitchen.js';
-import { contentsReady, dueBeforePacking, earliestFor, packedIn } from './package-timing.js';
+import { contentsReady, dueBeforePacking, earliestFor, packedIn, partsByKey } from './package-timing.js';
 import { isPackage } from './packages.js';
 
 export const GRID = 5; // minutes
@@ -62,12 +62,10 @@ export function needsOf(kitchen, orders, { begun = [], ready = [], leaveOut } = 
   }
 
   // Begun work counts only for the same item, menu and variant: an item changed into another menu has nothing made yet.
+  const made = partsByKey(begun);
   for (const need of needs) {
     const asked = need.units;
-    for (const load of begun) {
-      if (load.menuId !== need.menuId) continue;
-      for (const part of load.for) if (part.key === need.key && sameVariant(part, need)) take(need, part);
-    }
+    for (const { load, part } of made.get(need.key) ?? []) if (load.menuId === need.menuId && sameVariant(part, need)) take(need, part);
     refit(need);
     need.made = asked - need.units;
   }
@@ -325,18 +323,25 @@ function openSlots(kitchen, firstDay) {
         if (!hours.breaks.some(meets)) people[day * SLOTS_A_DAY + slot] = hours.people;
       }
     }
-    days.set(firstDay, { people, home });
+    days.set(firstDay, { people, home, limits: new Map() });
   }
   return days.get(firstDay);
+}
+
+/** What is open, for so many at once. An answer tries many schedules: all of them share these lists, nothing changes them. */
+function openFor(slots, name, count) {
+  const key = `${name} ${count}`;
+  if (!slots.limits.has(key)) slots.limits.set(key, slots[name].map((open) => open && count));
+  return slots.limits.get(key);
 }
 
 export function openBench(kitchen, now, unlimited = {}) {
   const firstDay = dayOf(now);
   const base = firstDay * DAY;
-  const { people, home } = openSlots(kitchen, firstDay);
-  const hands = new Lane(unlimited.hands ? people.map((count) => count && MANY) : people);
+  const slots = openSlots(kitchen, firstDay);
+  const hands = new Lane(unlimited.hands ? openFor(slots, 'people', MANY) : slots.people);
   const tools = new Map(
-    kitchen.data.tools.map((tool) => [tool.id, new Lane(home.map((open) => open && (unlimited.tools ? MANY : tool.count)))]),
+    kitchen.data.tools.map((tool) => [tool.id, new Lane(openFor(slots, 'home', unlimited.tools ? MANY : tool.count))]),
   );
   const swap = slotsFor(kitchen.settings.swapMinutes);
   const toSlots = (steps) => steps.map(([start, end]) => [Math.floor((start - base) / GRID), Math.ceil((end - base) / GRID)]);

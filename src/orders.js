@@ -90,17 +90,19 @@ export function recapOf(orders) {
 /** { days: [{ day, orders }] from today on, past: latest first, cancelled } */
 export function listed(orders, now) {
   const today = dayOf(now);
-  const sorted = [...orders].sort((a, b) => pickupOf(a) - pickupOf(b) || (a.no ?? 0) - (b.no ?? 0));
+  const sorted = orders.map((order) => ({ order, pickup: pickupOf(order) }))
+    .sort((a, b) => a.pickup - b.pickup || (a.order.no ?? 0) - (b.order.no ?? 0));
   const days = new Map();
   const past = [];
   const cancelled = [];
-  for (const order of sorted) {
-    const day = dayFromDate(order.pickDate);
+  for (const { order, pickup } of sorted) {
+    const day = dayOf(pickup);
     if (order.status === 'cancelled') cancelled.push(order);
-    else if (day < today) past.unshift(order);
-    else days.set(day, [...(days.get(day) ?? []), order]);
+    else if (day < today) past.push(order);
+    else if (days.has(day)) days.get(day).push(order);
+    else days.set(day, [order]);
   }
-  return { days: [...days].map(([day, list]) => ({ day, orders: list })), past, cancelled };
+  return { days: [...days].map(([day, list]) => ({ day, orders: list })), past: past.reverse(), cancelled };
 }
 
 /** The hour has passed and she was not asked yet whether it was picked up. */

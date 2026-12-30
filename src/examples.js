@@ -21,6 +21,12 @@ export const exampleSettings = () => ({
 export const exampleTools = () => [{ id: 'oven', kind: 'oven', name: 'Oven', trays: 2, count: 1 }];
 
 /** What a menu starts from when only its three numbers are known. */
+/** 40 letters each, as long as a name can be: for a full kitchen (?fill=full). */
+export const longNames = (count) => Array.from({ length: count }, (_, index) => {
+  const kinds = ['Nastar Keranjang', 'Kastengel Edam', 'Sagu Keju Renyah', 'Bolu Pandan Santan', 'Pastel Abon Mini'];
+  return `${kinds[index % kinds.length]} Toples Besar Spesial Lebaran`.slice(0, 37).trimEnd().padEnd(37, 'a') + ` ${String(index + 1).padStart(2, '0')}`;
+});
+
 export const plainMenu = {
   kind: 'menu',
   shortNames: [],

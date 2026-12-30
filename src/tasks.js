@@ -65,9 +65,9 @@ export function todayOf(kept, orders, now) {
   const today = dayOf(now);
   const loads = kept.map(asPlanned);
   return {
-    ...sumsOf(loads, today),
+    ...sumsOf(byStart(loads), today),
     pickups: orders.filter((order) => order.status === 'confirmed' && dayFromDate(order.pickDate) === today).sort((a, b) => a.pickMinute - b.pickMinute),
-    next: nextStart(loads, today),
+    next: nextStart(startsOf(loads), today),
   };
 }
 
@@ -83,6 +83,14 @@ export function scheduleDays(data, now) {
   const rows = groupBy(rowsOf(kitchen, loads), (row) => dayOf(row.start));
   const pickups = groupBy(data.orders.filter(usesKitchen), (order) => dayFromDate(order.pickDate));
   const last = Math.max(today, ...rows.keys(), ...pickups.keys());
+  const worked = new Map(); // day -> the loads with work on it: a season has many days, and each looks only at its own
+  for (const load of byStart(loads)) {
+    for (const day of new Set(stepsOf(load).map(([start]) => dayOf(start)))) {
+      if (!worked.has(day)) worked.set(day, []);
+      worked.get(day).push(load);
+    }
+  }
+  const starts = startsOf(loads);
   const days = [];
   for (let day = today; day <= last; day++) {
     const special = specialText(data.settings, day);
@@ -94,11 +102,11 @@ export function scheduleDays(data, now) {
       isToday: day === today,
       special,
       isClosed: !kitchen.hours(day),
-      ...sumsOf(loads, day),
+      ...sumsOf(worked.get(day) ?? [], day),
       bakes: [...bakes].map(([kind, list]) => ({ kind, count: list.length })),
       rows: own,
       pickups: (pickups.get(day) ?? []).sort((a, b) => a.pickMinute - b.pickMinute),
-      next: nextStart(loads, day),
+      next: nextStart(starts, day),
     });
   }
   return days;
@@ -109,20 +117,31 @@ export const rowState = (row, now) => (row.isTicked ? 'done' : row.end <= now ? 
 
 function groupBy(list, keyOf) {
   const groups = new Map();
-  for (const one of list) groups.set(keyOf(one), [...(groups.get(keyOf(one)) ?? []), one]);
+  for (const one of list) {
+    const key = keyOf(one);
+    if (groups.has(key)) groups.get(key).push(one);
+    else groups.set(key, [one]);
+  }
   return groups;
 }
 
+/** Loads in the order she makes them. */
+const byStart = (loads) => loads.map((load) => ({ load, start: startOf(load) })).sort((a, b) => a.start - b.start).map(({ load }) => load);
+
+/** Of each load that she did not do in full: the day it begins on, and the first work that is left of it. */
+const startsOf = (loads) => loads.flatMap((load) => {
+  const next = partsOf(load).find(({ start }) => !isTicked(load, start));
+  return next ? [{ begins: dayOf(startOf(load)), start: next.start }] : [];
+});
+
 /** The first work after a day that is begun after it, and that she did not do already. */
-function nextStart(loads, day) {
-  const later = loads.filter((load) => dayOf(startOf(load)) > day)
-    .flatMap((load) => partsOf(load).filter(({ start }) => !isTicked(load, start)).slice(0, 1).map(({ start }) => start));
+function nextStart(starts, day) {
+  const later = starts.filter(({ begins }) => begins > day).map(({ start }) => start);
   return later.length ? Math.min(...later) : null;
 }
 
-/** What a day asks for: when it starts, what is begun on it, and what was begun before and is packed on it. */
-function sumsOf(unsorted, today) {
-  const loads = [...unsorted].sort((a, b) => startOf(a) - startOf(b)); // named in the order she makes them
+/** What a day asks for: when it starts, what is begun on it, and what was begun before and is packed on it. Named in the order of the loads. */
+function sumsOf(loads, today) {
   const sum = (list) => {
     const units = new Map();
     for (const { menuId, units: more } of list) units.set(menuId, (units.get(menuId) ?? 0) + more);
