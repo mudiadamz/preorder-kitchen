@@ -46,7 +46,7 @@ export function orderForm(app, { id, draft = {}, paid: paidBefore, onsaved, onke
   // ---- fields
   const textField = (label, field, options = {}) => {
     const fieldId = newId(field);
-    const input = el(options.long ? 'textarea' : 'input', { id: fieldId, value: one[field], autocomplete: 'off', maxlength: 200, ...options.props, oninput: () => { one[field] = input.value; touched = true; } });
+    const input = el(options.long ? 'textarea' : 'input', { id: fieldId, value: one[field], autocomplete: 'off', maxlength: 200, ...options.props, oninput: () => { one[field] = input.value; touched = true; wrong.hidden = true; } });
     return el('div', { class: 'field' }, el('label', { for: fieldId }, label), input);
   };
   const buyer = textField(words.buyer, 'buyer', { props: { maxlength: 60 } });
@@ -73,6 +73,7 @@ export function orderForm(app, { id, draft = {}, paid: paidBefore, onsaved, onke
     value,
     onvalue(amount) {
       touched = true;
+      wrong.hidden = true;
       if (amount === null) return void broken.add(label);
       broken.delete(label);
       set(amount);
@@ -88,6 +89,7 @@ export function orderForm(app, { id, draft = {}, paid: paidBefore, onsaved, onke
   const box = el('section', { class: 'answer small', 'aria-live': 'polite' });
   const wrong = el('p', { class: 'problem', role: 'alert', hidden: true });
   const saveButton = el('button', { type: 'submit', class: 'main' }, saveLabel());
+  const actions = el('div', { class: 'actions' }, saveButton);
 
   const form = el('form', { class: 'order-form', novalidate: true, onsubmit: (event) => { event.preventDefault(); save(); } },
     buyer, phone,
@@ -105,8 +107,7 @@ export function orderForm(app, { id, draft = {}, paid: paidBefore, onsaved, onke
       money(words.shipping, one.shippingFee, (amount) => { one.shippingFee = amount; }),
       money(words.discount, one.discount, (amount) => { one.discount = amount; }),
       textField(words.note, 'note', { long: true, props: { rows: 2 } })),
-    total, box, wrong,
-    el('div', { class: 'actions' }, saveButton));
+    total, box, wrong, actions);
 
   drawItems();
   const sheet = openSheet(onkeep ? words.fixTitle : old ? words.changeTitle : words.title, form, common.close, {
@@ -271,7 +272,11 @@ export function orderForm(app, { id, draft = {}, paid: paidBefore, onsaved, onke
   }
 
   // ---- saving
+  /** Said under the field that it is about: the page jumps there, away from the button. A sum that is wrong says so itself. */
   function refuse(text, field) {
+    const place = field && !field.hasAttribute('aria-invalid') && field.closest('.field, .item, .pickup');
+    if (place) place.append(wrong);
+    else form.append(wrong, actions);
     wrong.textContent = text;
     wrong.hidden = false;
     field?.focus();
