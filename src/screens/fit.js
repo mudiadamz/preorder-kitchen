@@ -2,7 +2,7 @@
 import { problemWith } from '../answer.js';
 import { byMenu, chosen, groupText, nextChoice, rowsFor, totalUnits, variantLabelOf, variantOf } from '../choices.js';
 import { clockText, dateOfDay, dayAndClock, dayFromDate, dayOf, duration, minuteOf, shortDate } from '../dates.js';
-import { button, dateOptions, el, keepingFocus, newId, nextQuestion, numberLine, openSheet, timeSelect, toast } from '../dom.js';
+import { button, dateOptions, el, icon, keepingFocus, newId, nextQuestion, numberLine, openSheet, timeSelect, toast } from '../dom.js';
 import { biggerQuestion, exampleQuestion } from '../examples.js';
 import { openKitchen } from '../kitchen.js';
 import { goodsText, partsText } from '../packages.js';
@@ -26,6 +26,9 @@ import { kitchenText } from './tools.js';
 
 const WAIT = 250; // ms after a change
 const NEW_MENU = '+';
+const CLOCK = 'M12 3a9 9 0 0 1 0 18a9 9 0 0 1 0-18M12 7v5l3.5 2';
+const COPY = 'M9 9h11v11H9zM5 15H4V4h11v1';
+const BUBBLE = 'M4 4h16v12H10l-5 4v-4H4z';
 
 /** app: see app.js. Gives { refresh }: called when the screen is shown, and when orders or the schedule changed. */
 export function fitScreen(root, app) {
@@ -288,7 +291,7 @@ export function fitScreen(root, app) {
     box.className = `answer ${result.say}`;
     box.replaceChildren(
       el('h2', {}, words.verdict[result.say]),
-      ...(result.say === 'no' ? refusal(result) : [el('p', {}, promise(app, order, result))]),
+      ...(result.say === 'no' ? refusal(result) : [el('p', {}, result.say === 'fits' && icon(CLOCK), promise(app, result))]),
       ...sideNotes(app, result).map(({ text, orderId }) => el('p', {}, text, orderId && ' ', orderId && button(words.look, () => orderSheet(app, orderId), 'link'))),
       button(words.showNumbers, () => openSheet(...numbersSheet(app, order, result), common.close), 'link'));
     drawBelow();
@@ -341,7 +344,6 @@ export function fitScreen(root, app) {
       el('div', { class: 'actions' },
         el('button', { type: 'button', class: result.say === 'no' ? '' : 'main', onclick: () => writeDown(order) }, result.say === 'no' ? words.saveAnyway : words.save)),
       replyButtons(reply, ready),
-      example && el('p', { class: 'quiet-text' }, words.replyFromExample),
     ].filter(Boolean));
   }
 
@@ -352,8 +354,8 @@ export function fitScreen(root, app) {
 
   function replyButtons(reply, ready = true) {
     return el('div', { class: 'actions' },
-      el('button', { type: 'button', disabled: !ready, onclick: () => copy(reply()) }, words.copyReply),
-      el('button', { type: 'button', disabled: !ready, onclick: () => window.open(whatsappLink(reply()), '_blank', 'noopener') }, words.sendReply));
+      el('button', { type: 'button', disabled: !ready, onclick: () => copy(reply()) }, icon(COPY), words.copyReply),
+      el('button', { type: 'button', disabled: !ready, onclick: () => window.open(whatsappLink(reply()), '_blank', 'noopener') }, icon(BUBBLE), words.sendReply));
   }
 
   async function copy(text) {

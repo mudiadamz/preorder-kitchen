@@ -299,10 +299,16 @@ textarea { width: 100%; }
 
 nav { position: fixed; inset: auto 0 0; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 1; }
 nav a { font-size: min(1rem, 5vw); flex: 1 1 0; max-width: 7rem; min-width: 0; min-height: min(3.5rem, 18vw); display: grid; place-items: center; text-align: center; color: var(--soft); text-decoration: none; border-top: 3px solid transparent; }
+nav a { align-content: center; gap: .125rem; line-height: 1.25; }
+nav svg, .icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+nav svg { width: 22px; height: 22px; }
+.icon { width: 18px; height: 18px; margin-right: .375rem; vertical-align: -.1875rem; }
+@media (max-width: 22rem) { button .icon { display: none; } } /* "Salin balasan" stays on one line */
 nav a[aria-current] { color: var(--accent); font-weight: 700; border-top-color: var(--accent); }
 
 /* Letters twice as big on a small phone: the whole width is 10 letters' heights, so what stood side by side goes under each other. */
 @media (max-width: 16rem) {
+  nav svg, .icon { display: none; }
   .month-head { flex-wrap: wrap; justify-content: space-between; }
   .month-head h2 { order: -1; flex: 1 0 100%; }
   .money { flex: 1 1 6rem; width: auto; min-width: 0; padding-inline: .25rem; } /* 4.500.000 is read whole */

@@ -22,11 +22,11 @@ function ask(where, fresh, state = empty) {
   if (got.say !== 'no') assert.deepEqual(problemsOf(where, [...state.orders, { ...fresh, slack: got.say === 'fits' ? SAFE : 1 }], got.plan, state.now), []);
   return got;
 }
-const says = (where, fresh) => promise({ data: where.data, clock: { now: () => MON8 } }, fresh, ask(where, fresh));
+const says = (where, fresh) => promise({ clock: { now: () => MON8 } }, ask(where, fresh));
 
 test('50 risol and 4 lapis: what S1 says', () => {
-  assert.equal(says(kitchen(), order([['risol', 50]], WED16)), 'Mulai paling lambat Rab 08.25. 5 kali bikin. Kalau semua molor 15%, masih keburu.');
-  assert.equal(says(kitchen(), order([['lapis', 4]], WED16)), 'Mulai paling lambat Rab 10.30. 2 kali kukus. Kalau semua molor 15%, masih keburu.');
+  assert.equal(says(kitchen(), order([['risol', 50]], WED16)), 'Mulai paling lambat Rab 08.25.');
+  assert.equal(says(kitchen(), order([['lapis', 4]], WED16)), 'Mulai paling lambat Rab 10.30.');
 });
 
 test('40 lapis: the steamer is full, not the oven', () => {

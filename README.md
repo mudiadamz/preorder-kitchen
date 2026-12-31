@@ -8,7 +8,7 @@
 
 <h3 align="center"><a href="https://dapur.admuiux.com">Coba di HP-mu, gratis</a></h3>
 
-<p align="center">Jalan di browser HP. Tanpa daftar, dan sekali dibuka jalan juga tanpa internet.</p>
+<p align="center">Jalan di browser HP, nggak perlu daftar. Udah pernah dibuka sekali, tanpa internet pun bisa.</p>
 
 ## Pernah begini?
 

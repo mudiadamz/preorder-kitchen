@@ -64,7 +64,7 @@ export function demoStory() {
     },
     reply: replyFor({ say: refused.say, what: amountOf(), ...PICKUP, suggestions, amountOf }),
     agreed: `Oke Kak, buat ${longDate(newDay).split(' ')[0]} aja ya`,
-    acceptance: { verdict: fit.verdict[accepted.say], order: `${amountOf()}, ${shortDate(newDay)}`, why: promise(app, agreed, accepted) },
+    acceptance: { verdict: fit.verdict[accepted.say], order: `${amountOf()}, ${shortDate(newDay)}`, why: promise(app, accepted) },
     shopping: {
       until: `${shopping.until} ${shortDate(list.until)}`,
       lines: list.items.map((item) => ({ name: item.ingredient.name, buy: buyText(item).onScreen, why: whyText(item) })),

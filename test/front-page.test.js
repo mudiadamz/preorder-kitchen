@@ -22,8 +22,13 @@ test('the title and the description are whole in a search result', () => {
 
 test('the app is open to everyone: it may be found, says what it is for before any script runs, and no longer calls itself unfinished', () => {
   assert.doesNotMatch(page + read('vercel.json'), /noindex|X-Robots-Tag/i);
-  assert.match(page, /<section id="fit"><h1>[^<]+<\/h1><p id="intro"[^>]*>Buat yang open PO makanan\. [^<]+<\/p>/);
+  assert.match(page, /<section id="fit"><h1>[^<]+<\/h1><p id="intro"[^>]*>Buat yang open PO makanan\.<\/p>/);
   for (const text of [page, readme, read('src/words.js')]) assert.doesNotMatch(text, /masih dibangun|versi percobaan/i);
+});
+
+test('every tab has its word, and an icon that is not read out', () => {
+  const tabs = [.../<nav[\s\S]*<\/nav>/.exec(page)[0].matchAll(/<a href="#(\w+)"[^>]*><svg [^>]*aria-hidden="true">.+?<\/svg><span>([^<]+)<\/span><\/a>/g)];
+  assert.deepEqual(tabs.map(([, id, word]) => [id, word]), [['fit', 'Muat?'], ['orders', 'Order'], ['schedule', 'Jadwal'], ['shopping', 'Belanja'], ['kitchen', 'Dapur']]);
 });
 
 test('the card of the link: one address, and a picture of the size it says', () => {

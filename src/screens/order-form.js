@@ -244,7 +244,7 @@ export function orderForm(app, { id, draft = {}, paid: paidBefore, onsaved, onke
     box.className = `answer small ${result.say}`;
     box.replaceChildren(...[
       el('h3', {}, fitWords.verdict[result.say]),
-      el('p', {}, no ? reasonText(app, order, result) : promise(app, order, result)),
+      el('p', {}, no ? reasonText(app, order, result) : promise(app, result)),
       ...sideNotes(app, result).map(({ text }) => el('p', {}, text)),
       offers.length > 0 && el('ul', { class: 'offers' }, offers.map((found) => el('li', {}, offer(found)))),
       no && !complete && el('p', { class: 'quiet-text' }, fitWords.looking),

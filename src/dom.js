@@ -19,6 +19,18 @@ export function el(tag, props = {}, ...children) {
 
 export const button = (label, onclick, className = '') => el('button', { type: 'button', class: className, onclick }, label);
 
+/** A line drawing beside words that say the same, so a screen reader skips it. */
+export function icon(shape) {
+  const make = (tag, props) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(props)) node.setAttribute(name, value);
+    return node;
+  };
+  const svg = make('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+  svg.append(make('path', { d: shape }));
+  return svg;
+}
+
 let ids = 0;
 export const newId = (name) => `${name}-${++ids}`;
 

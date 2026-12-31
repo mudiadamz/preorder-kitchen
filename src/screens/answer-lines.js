@@ -1,6 +1,5 @@
 // An answer in sentences: the same words on the first screen and under an order that is being written.
 import { DAY, clockText, dayAndClock, dayFromDate, dayOf, duration, shortDate } from '../dates.js';
-import { toolIdOf } from '../planner.js';
 import { labelOf } from './labels.js';
 import { fit as words, problems, reasons } from '../words.js';
 
@@ -12,18 +11,11 @@ export const problemText = ({ kind, minutes = 0, tool, unit, name, wait = 0 }) =
   return kind === 'rest' ? problems.rest(name, duration(wait)) : problems[kind];
 };
 
-/** "Mulai paling lambat Sel 11.00. 6 kali panggang. ..." Counts this order's loads, not the whole kitchen's. */
-export function promise({ data, clock }, order, { say, startsAt, plan }) {
+/** "Mulai paling lambat Sel 11.00." When it is tight, also why: that she has to know before she says yes. */
+export function promise({ clock }, { say, startsAt }) {
   const now = clock.now();
   const start = startsAt === null ? words.begun : startsAt - now <= 10 ? words.startNow : words.startBy(dayAndClock(startsAt, now));
-  if (say === 'tight') return `${words.tight} ${start} ${words.tightWhy}`;
-  const kinds = new Map();
-  for (const load of plan.loads) {
-    if (load.pack || !load.for.some((part) => part.orderId === order.id)) continue;
-    const kind = data.tools.find((tool) => tool.id === toolIdOf(menuIn(data, load.menuId), load))?.kind ?? 'none';
-    kinds.set(kind, (kinds.get(kind) ?? 0) + (kind === 'none' ? load.trays : 1)); // without a tool a load is some batches in a row
-  }
-  return [start, ...[...kinds].map(([kind, count]) => words.bakes(count, kind)), words.roomy].join(' ');
+  return say === 'tight' ? `${words.tight} ${start} ${words.tightWhy}` : start;
 }
 
 export function reasonText({ data, clock }, order, { reason, numbers }) {

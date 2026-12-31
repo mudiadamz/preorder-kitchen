@@ -61,7 +61,7 @@ export function tooLateSheet(app, id, { tell = false } = {}) {
   function drawRoom() {
     box.removeAttribute('aria-busy');
     box.className = `answer small ${result.say}`;
-    box.replaceChildren(el('h3', {}, words.stillFits), el('p', {}, promise(app, order, result)));
+    box.replaceChildren(el('h3', {}, words.stillFits), el('p', {}, promise(app, result)));
     message.replaceChildren(el('div', { class: 'actions' }, act(words.useSchedule, () => {
       const slack = result.say === 'fits' ? SAFE : 1;
       app.setOrders(data.orders.map((one) => (one.id === id ? { ...one, slack } : one)), { loads: result.plan.loads, squeezed: result.squeezed });

@@ -69,7 +69,6 @@ export const fit = {
   today: 'Hari ini',
   startBy: (when) => `Mulai paling lambat ${when}.`,
   startNow: 'Harus mulai sekarang.',
-  bakes: (count, tool) => `${count} kali ${{ oven: 'panggang', steamer: 'kukus' }[tool] ?? 'bikin'}.`,
   roomy: 'Kalau semua molor 15%, masih keburu.',
   tight: 'Muat, tapi mepet.',
   tightWhy: 'Kalau semua molor 15%, nggak keburu.',
