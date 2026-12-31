@@ -79,6 +79,9 @@ export const fit = {
   begun: 'Udah mulai dibikin.',
   save: 'Simpan jadi order',
   saveAnyway: 'Simpan aja, aku atur sendiri',
+  savedAs: (name) => `Order ${name} udah disimpan.`,
+  askOther: 'Cek order lain',
+  openOrder: 'Lihat ordernya',
   todayStarts: (time, what) => `Hari ini mulai ${time}${what ? `: ${what}` : ''}.`,
   todayPacks: (what) => `kemas ${what}`,
   todayPickups: (who) => `Diambil: ${who}.`,
@@ -665,7 +668,7 @@ export const paste = {
   notYet: 'Belum ada yang bisa disimpan',
   saved: (count) => `${count} order disimpan.`,
   savedSome: (count) => `${count} order disimpan. Sisanya masih di bawah.`,
-  unsaved: 'Ordernya belum disimpan.',
+  unsaved: (count) => (count ? `${count} order belum disimpan.` : 'Ordernya belum disimpan.'),
 };
 
 export const change = {

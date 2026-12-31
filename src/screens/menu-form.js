@@ -15,7 +15,7 @@ export function menuForm(app, use, { called = '' } = {}) {
   let kind = 'oven';
 
   const nameId = newId('name');
-  const name = el('input', { id: nameId, value: called.slice(0, 40), maxlength: 40, placeholder: words.namePlaceholder, autocomplete: 'off', 'aria-describedby': `${nameId}-problem` });
+  const name = el('input', { id: nameId, value: called.slice(0, 40), maxlength: 40, placeholder: words.namePlaceholder, autocomplete: 'off', 'aria-describedby': `${nameId}-problem`, oninput: () => { problem.hidden = true; } });
   const problem = el('p', { class: 'problem', id: `${nameId}-problem`, hidden: true });
   const unitId = newId('unit');
   const unit = el('select', { id: unitId, onchange: () => { ownUnit.hidden = unit.value !== OWN; draw(); } },

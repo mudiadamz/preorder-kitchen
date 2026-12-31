@@ -42,10 +42,10 @@ export function pasteSheet(app, kept = {}) {
     stays: true,
     onclose() {
       fitting.stop();
-      const open = drafts.some(({ choice }) => choice !== 'skip');
+      const open = drafts.filter(({ choice }) => choice !== 'skip').length;
       if (closedBySaving || !(open || (!hasRead && box.value.trim()))) return;
       const left = { text: box.value, ...(hasRead && { drafts, unread, silent }) };
-      toast(words.unsaved, { label: formWords.openAgain, run: () => pasteSheet(app, left) });
+      toast(words.unsaved(open), { label: formWords.openAgain, run: () => pasteSheet(app, left) });
     },
   });
   // Pasted into an empty box: there is nothing else to wait for.

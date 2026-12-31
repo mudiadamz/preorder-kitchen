@@ -6,6 +6,7 @@ import { button, dateOptions, el, icon, keepingFocus, newId, nextQuestion, numbe
 import { biggerQuestion, exampleQuestion } from '../examples.js';
 import { openKitchen } from '../kitchen.js';
 import { goodsText, partsText } from '../packages.js';
+import { pickupOf, usesKitchen } from '../planner.js';
 import { stateFor } from '../progress.js';
 import { toBuyFirst } from '../shopping.js';
 import { specialSummary } from '../special-days.js';
@@ -15,7 +16,7 @@ import { choicesOf } from '../variants.js';
 import { isEven, weekText } from '../week.js';
 import { choices as choiceWords, common, fit as words, kitchen as kitchenWords, packages as packageWords, problems, specialDays as dayWords } from '../words.js';
 import { problemText, promise, reasonText, sideNotes } from './answer-lines.js';
-import { labelOf } from './labels.js';
+import { itemsLong, labelOf } from './labels.js';
 import { lateBox } from './late.js';
 import { menuForm } from './menu-form.js';
 import { numbersSheet } from './numbers.js';
@@ -26,6 +27,7 @@ import { kitchenText } from './tools.js';
 
 const WAIT = 250; // ms after a change
 const NEW_MENU = '+';
+const ASKED = 'asked'; // the id of an order that is only asked about
 const CLOCK = 'M12 3a9 9 0 0 1 0 18a9 9 0 0 1 0-18M12 7v5l3.5 2';
 const COPY = 'M9 9h11v11H9zM5 15H4V4h11v1';
 const BUBBLE = 'M4 4h16v12H10l-5 4v-4H4z';
@@ -48,6 +50,7 @@ export function fitScreen(root, app) {
 
   let broken = new Set(); // fields that cannot be used now
   let current = null; // { order, result, suggestions, complete, soonest }
+  let kept = null; // the order saved from here: its own answer stands until she asks something else
   let timer;
   let folded = null; // whether the kitchen's numbers are folded away, or null before they are drawn
   const hasOwnOrders = () => data.orders.some((order) => !order.isExample);
@@ -65,7 +68,7 @@ export function fitScreen(root, app) {
   // ---- the question
   const menuSelect = el('select', { id: 'menu', 'aria-label': words.menu, onchange: chooseMenu });
   const rowsBox = el('div', { class: 'rows' });
-  const dateSelect = el('select', { id: 'pick-date', onchange: () => { question.day = Number(dateSelect.value); ask(); } });
+  const dateSelect = el('select', { id: 'pick-date', onchange: () => { question.day = Number(dateSelect.value); askNew(); } });
   const timeBox = el('span');
   const unitsProblem = el('p', { class: 'problem', id: 'units-problem', role: 'status', hidden: true });
   const dateProblem = el('p', { class: 'problem', id: 'date-problem', role: 'status', hidden: true });
@@ -113,6 +116,7 @@ export function fitScreen(root, app) {
       drawQuestion();
       drawKitchen();
     }
+    if (kept && kept !== keptOrder()) showKept(); // changed in the form, or gone
     if (folded !== hasOwnOrders()) drawKitchen();
     root.parentNode.querySelector('#intro')?.toggleAttribute('hidden', hasOwnOrders()); // what the app is for: she knows by now
     ask(true);
@@ -149,7 +153,7 @@ export function fitScreen(root, app) {
 
   function drawPickup() {
     dateSelect.replaceChildren(...dateOptions(dayOf(clock.now()), question.day));
-    timeBox.replaceChildren(timeSelect({ value: question.minute, label: words.pickTime, onchange: (minute) => { question.minute = minute; ask(); } }));
+    timeBox.replaceChildren(timeSelect({ value: question.minute, label: words.pickTime, onchange: (minute) => { question.minute = minute; askNew(); } }));
   }
 
   function chooseMenu() {
@@ -163,14 +167,14 @@ export function fitScreen(root, app) {
     broken = new Set();
     drawQuestion();
     drawKitchen();
-    ask(true);
+    askNew(true);
   }
 
   /** This amount alone, of what stands first. */
   function useUnits(units) {
     question.rows = [{ ...question.rows[0], units }];
     drawRows();
-    ask(true);
+    askNew(true);
   }
 
   /** How many, and of which size or topping. A menu without them has one row and nothing to choose. */
@@ -181,7 +185,7 @@ export function fitScreen(root, app) {
     const redraw = (index) => {
       drawRows();
       rowsBox.children[index]?.querySelector('select').focus();
-      ask(true);
+      askNew(true);
     };
     rowsBox.replaceChildren(...question.rows.map((row, index) => {
       const which = choices.length ? ` ${variantOf(one, row.variantId).name}` : '';
@@ -189,14 +193,14 @@ export function fitScreen(root, app) {
         id: index ? newId('units') : 'units', class: 'number', inputmode: 'numeric', autocomplete: 'off', value: row.units ?? '', 'aria-label': words.amount + which, 'aria-describedby': 'units-problem',
         oninput() {
           row.units = /^\d+$/.test(input.value.trim()) ? Number(input.value) : null;
-          ask();
+          askNew();
         },
       });
       input.addEventListener('focus', () => input.select());
       const step = (by) => () => {
         row.units = Math.min(999, Math.max(1, (row.units ?? 0) + by));
         input.value = row.units;
-        ask(true);
+        askNew(true);
       };
       const choiceId = newId('choice');
       const select = choices.length > 0 && el('select', { id: choiceId, onchange() { row.variantId = select.value; redraw(index); } },
@@ -216,6 +220,36 @@ export function fitScreen(root, app) {
   }
 
   // ---- asking
+  /** She asks something else than the order that was saved from here. */
+  function askNew(atOnce = false) {
+    kept = null;
+    ask(atOnce);
+  }
+
+  /** The order saved from here as it is now, or null when it takes no place in the kitchen any more. */
+  function keptOrder() {
+    const order = kept && data.orders.find(({ id }) => id === kept.id);
+    return order && usesKitchen(order) && pickupOf(order) > clock.now() ? order : null;
+  }
+
+  /** The question becomes the saved order: asked again as a second one, it would look refused. */
+  function showKept() {
+    kept = keptOrder();
+    if (kept) {
+      question.day = dayFromDate(kept.pickDate);
+      question.minute = kept.pickMinute;
+      const [group, ...others] = byMenu(kept.items);
+      if (!others.length && isOffered(group.menuId)) {
+        question.menuId = group.menuId;
+        question.rows = group.choices.length ? group.choices.map(({ variantId, units }) => ({ variantId, units })) : [{ variantId: undefined, units: group.units }];
+      }
+      broken = new Set();
+      drawQuestion();
+      drawKitchen();
+    }
+    ask(true);
+  }
+
   function ask(atOnce = false) {
     clearTimeout(timer);
     desk.forget(); // an answer to the old question must not come in under the new one
@@ -227,7 +261,7 @@ export function fitScreen(root, app) {
 
   function orderNow() {
     return {
-      id: 'asked',
+      id: ASKED,
       pickDate: dateOfDay(question.day),
       pickMinute: question.minute,
       items: itemsNow(),
@@ -235,12 +269,12 @@ export function fitScreen(root, app) {
   }
 
   function questionFor(order) {
-    return { data: { settings: data.settings, tools: data.tools, menus: data.menus }, state: stateFor(data, clock.now()), order };
+    return { data: { settings: data.settings, tools: data.tools, menus: data.menus }, state: stateFor(data, clock.now(), order.id === ASKED ? [] : [order]), order };
   }
 
   function askNow() {
     timer = null;
-    const order = orderNow();
+    const order = (kept = keptOrder()) ?? orderNow();
     const problem = problemWith(openKitchen(data), order, clock.now());
     const text = problem && problemText(problem);
     show(unitsProblem, ['amount', 'tooMany', 'tooManyLoads', 'rest'].includes(problem?.kind) && text); // rest: near the top, there is no answer to see
@@ -290,6 +324,7 @@ export function fitScreen(root, app) {
     box.removeAttribute('aria-busy');
     box.className = `answer ${result.say}`;
     box.replaceChildren(
+      ...(order.id === ASKED ? [] : [el('p', {}, words.savedAs(labelOf(order)))]),
       el('h2', {}, words.verdict[result.say]),
       ...(result.say === 'no' ? refusal(result) : [el('p', {}, result.say === 'fits' && icon(CLOCK), promise(app, result))]),
       ...sideNotes(app, result).map(({ text, orderId }) => el('p', {}, text, orderId && ' ', orderId && button(words.look, () => orderSheet(app, orderId), 'link'))),
@@ -299,6 +334,7 @@ export function fitScreen(root, app) {
 
   function refusal(result) {
     const { order, suggestions, complete } = current;
+    if (order.id !== ASKED) return [el('p', {}, reasonText(app, order, result))]; // it is kept already: nothing to choose here
     const offers = suggestions.filter((one) => one.kind !== 'atMost');
     const most = suggestions.find((one) => one.kind === 'atMost');
     return [
@@ -327,29 +363,41 @@ export function fitScreen(root, app) {
   function useDay(day) {
     question.day = day;
     drawPickup();
-    ask(true);
+    askNew(true);
   }
 
   function drawBelow() {
     const { result, order, suggestions, complete } = current;
     const example = menu().isExample;
-    const reply = () => replyFor({ say: result.say, what: amount(), pickDate: order.pickDate, pickMinute: order.pickMinute, suggestions, amountOf: amount });
+    const isKept = order.id !== ASKED;
+    const reply = () => replyFor({ say: result.say, what: isKept ? itemsLong(order, data.menus) : amount(), pickDate: order.pickDate, pickMinute: order.pickMinute, suggestions, amountOf: amount });
     const ready = !box.hasAttribute('aria-busy') && (result.say !== 'no' || complete);
     const now = clock.now();
-    const first = result.say !== 'no' && toBuyFirst(data, now, order, result.plan.loads);
+    const first = result.say !== 'no' && toBuyFirst(isKept ? { ...data, orders: data.orders.filter(({ id }) => id !== order.id) } : data, now, order, result.plan.loads);
     below.replaceChildren(...[
       first && el('p', { class: 'buy-first' }, words.buyFirst(first.before > now ? dayAndClock(first.before, now) : '', first.names)),
       (example || data.settings.isExample) && el('p', { class: 'example-line' },
         example ? words.exampleMenu(menu().name) : words.exampleKitchen, ' ', button(words.change, () => goToNumbers(example), 'link')),
-      el('div', { class: 'actions' },
-        el('button', { type: 'button', class: result.say === 'no' ? '' : 'main', onclick: () => writeDown(order) }, result.say === 'no' ? words.saveAnyway : words.save)),
-      replyButtons(reply, ready),
+      isKept
+        ? el('div', { class: 'actions' }, button(words.askOther, askOther, 'main'), button(words.openOrder, () => orderSheet(app, order.id)))
+        : el('div', { class: 'actions' },
+          el('button', { type: 'button', class: result.say === 'no' ? '' : 'main', onclick: () => writeDown(order) }, result.say === 'no' ? words.saveAnyway : words.save)),
+      !(isKept && result.say === 'no') && replyButtons(reply, ready),
     ].filter(Boolean));
+  }
+
+  function askOther() {
+    askNew(true);
+    rowsBox.querySelector('.number').focus();
   }
 
   function writeDown({ pickDate, pickMinute, items }) {
     const draft = items.map((item) => ({ ...item, id: app.newId(), note: '' }));
-    orderForm(app, { draft: { items: draft, pickDate, pickMinute }, onsaved: (order) => ({ label: words.look, run: () => orderSheet(app, order.id) }) });
+    orderForm(app, { draft: { items: draft, pickDate, pickMinute }, onsaved(order) {
+      kept = order;
+      showKept();
+      return { label: words.look, run: () => orderSheet(app, order.id) };
+    } });
   }
 
   function replyButtons(reply, ready = true) {

@@ -328,7 +328,7 @@ export function orderForm(app, { id, draft = {}, paid: paidBefore, onsaved, onke
     app.setOrders(orders, fits ? { loads: result.plan.loads, squeezed: result.squeezed } : undefined);
     sheet.close();
     const text = usesKitchen(kept) && pickupOf(kept) > now && !fits ? words.savedClash(labelOf(kept)) : words.saved(labelOf(kept));
-    if (firstOwn) toast(text, { label: words.dropExamples, run: () => app.removeExamples() });
-    else toast(text, onsaved?.(kept));
+    const next = onsaved?.(kept);
+    toast(text, firstOwn ? { label: words.dropExamples, run: () => app.removeExamples() } : next);
   }
 }
