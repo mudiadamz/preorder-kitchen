@@ -27,7 +27,7 @@ export function aboutPage(app, back) {
       ]),
       ...part(words.yourData, words.dataLines),
       el('div', { class: 'actions' }, button(backupWords.save, () => saveBackup(app))),
-      el('p', { class: 'quiet-text' }, words.madeBy, ' ', el('a', { class: 'link', href: 'https://admuiux.com/', target: '_blank', rel: 'noopener' }, 'admuiux.com')));
+      el('p', { class: 'quiet-text' }, words.madeBy, ' ', el('a', { class: 'link', href: 'https://admuiux.com/', target: '_blank', rel: 'noopener' }, 'Adam Mudianto')));
   }
   return { node, refresh };
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { demoStory, written } from '../scripts/demo.js';
+import { INDEXNOW_KEY_FILE } from '../scripts/site.js';
 import { answer } from '../src/answer.js';
 import { MON8, WED16, kitchen, order, said } from './helpers.js';
 
@@ -24,6 +25,24 @@ test('the app is open to everyone: it may be found, says what it is for before a
   assert.doesNotMatch(page + read('vercel.json'), /noindex|X-Robots-Tag/i);
   assert.match(page, /<section id="fit"><h1>[^<]+<\/h1><p id="intro"[^>]*>Buat yang open PO makanan\.<\/p>/);
   for (const text of [page, readme, read('src/words.js')]) assert.doesNotMatch(text, /masih dibangun|versi percobaan/i);
+});
+
+test('search engines: robots.txt blocks nothing and names the sitemap, which has the one address of the page', () => {
+  const robots = read('robots.txt');
+  assert.match(robots, /^User-agent: \*$/m);
+  assert.doesNotMatch(robots, /^\s*(?:Disallow|Noindex)/im);
+  assert.deepEqual([...robots.matchAll(/^Sitemap: (.+)$/gm)].map(([, address]) => address), [`${HOME}sitemap.xml`]);
+  const canonical = /<link rel="canonical" href="([^"]*)">/.exec(page)[1];
+  assert.deepEqual([...read('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, address]) => address), [canonical]);
+});
+
+test('the IndexNow key file holds its own name', () => {
+  assert.match(INDEXNOW_KEY_FILE, /^[0-9a-f]{32}\.txt$/);
+  assert.equal(`${read(INDEXNOW_KEY_FILE)}.txt`, INDEXNOW_KEY_FILE);
+});
+
+test('the about page names who made it, with the link', () => {
+  assert.match(read('src/screens/about.js'), /words\.madeBy, ' ', el\('a', \{[^}]*href: 'https:\/\/admuiux\.com\/'[^}]*\}, 'Adam Mudianto'\)/);
 });
 
 test('every tab has its word, and an icon that is not read out', () => {

@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SHOWN = ['index.html', 'style.css', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png']; // with all of src/: the app itself
-const ONLINE_ONLY = ['service-worker.js', 'docs/og.png'];
+// The IndexNow key: public by design, not a secret. Bing reads it at the root of the site to see that the site is ours.
+export const INDEXNOW_KEY_FILE = '9d33174f7f8265d8b96ec5271bbefaa8.txt';
+const ONLINE_ONLY = ['service-worker.js', 'docs/og.png', 'robots.txt', 'sitemap.xml', INDEXNOW_KEY_FILE];
 
 /** { files, version }: every file of the app, and a version that changes when one of them does. */
 export function offlineFiles(root) {

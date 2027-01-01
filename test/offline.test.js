@@ -6,7 +6,7 @@ import { join, posix } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { makeSite, offlineFiles } from '../scripts/site.js';
+import { INDEXNOW_KEY_FILE, makeSite, offlineFiles } from '../scripts/site.js';
 import { createKeeper, keepForOffline, startNewest, watchForNewer, worksOffline } from '../src/offline.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -95,6 +95,13 @@ test('every file that the app asks for is kept for use without internet', () => 
 test('site/ holds the app, and nothing of the plan or the tests', () => {
   for (const name of ['index.html', 'service-worker.js', 'offline-files.js', 'docs/og.png', 'src/app.js']) assert.ok(existsSync(join(site, name)), name);
   for (const name of ['PRD.md', 'README.md', 'test', 'scripts', 'package.json']) assert.ok(!existsSync(join(site, name)), name);
+});
+
+test('what search engines read stands at the root of site/, and is not kept for use without internet', () => {
+  for (const name of ['robots.txt', 'sitemap.xml', INDEXNOW_KEY_FILE]) {
+    assert.equal(readFileSync(join(site, name), 'utf8'), readFileSync(join(ROOT, name), 'utf8'), name);
+    assert.ok(!list.files.includes(name), name);
+  }
 });
 
 test('the version changes when one file does, and only then', () => {
