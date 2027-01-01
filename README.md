@@ -10,6 +10,8 @@
 
 <p align="center">Jalan di browser HP, nggak perlu daftar. Udah pernah dibuka sekali, tanpa internet pun bisa.</p>
 
+<p align="center">Dipimpin <a href="https://mudiadamz.github.io/speaking/">Adam Mudianto</a>, developer lead.</p>
+
 ## Pernah begini?
 
 Pembeli nanya, "Kak, Rabu bisa 40 toples?" Kamu jawab bisa. Malam sebelumnya baru ketahuan nggak keburu.
